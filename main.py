@@ -31,3 +31,22 @@ post = generate_social_post()
 
 print("TITLE:", post["title"])
 print("\nCONTENT:\n", post["content"])
+
+
+
+
+from faker import Faker
+
+fake = Faker()
+
+# Generate random user details
+user = {
+    "name": fake.name(),
+    "age": fake.random_int(min=18, max=60),
+    "email": fake.email(),
+    "address": fake.street_address(),
+    "city": fake.city(),
+    "country": fake.country()
+}
+
+print(user)
