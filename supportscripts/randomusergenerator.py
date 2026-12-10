@@ -7,6 +7,8 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
         from zoneinfo import ZoneInfo
         from faker import Faker
         import sqlite3
+        import secrets
+        import string
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '1', 'message' : str(error)}
 
@@ -28,8 +30,15 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
         random_user_generator_db_cursor = random_user_generator_db_connection.cursor()
 
         for _ in range(user_count):
+            while True:
+                generated_user_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
+                random_user_generator_db_cursor.execute('SELECT 1 FROM user_details WHERE user_id = ?', (generated_user_id,))
+                if random_user_generator_db_cursor.fetchone() is None:
+                    break
+
             random_user_generator_db_cursor.execute('''
                 INSERT INTO user_details (
+                    user_id,
                     user_name,
                     user_age,
                     user_email,
@@ -37,10 +46,11 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
                     user_city,
                     user_country,
                     row_inserted_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
+                generated_user_id,
                 faker_object.name(),
-                faker_object.random_int(min=18, max=60),
+                faker_object.random_int(min = 18, max = 60),
                 faker_object.email(),
                 faker_object.street_address(),
                 faker_object.city(),

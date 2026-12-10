@@ -13,6 +13,7 @@ if __name__ == '__main__':
     try:
         load_dotenv()
         USER_COUNT = int(os.getenv('USER_COUNT', '1000'))
+        POST_COUNT = int(os.getenv('POST_COUNT', '1000'))
     except Exception as error:
         print(f'ERROR - [Main:S2] - {str(error)}')
 
@@ -21,6 +22,7 @@ if __name__ == '__main__':
         sys.path.append(str(Path.cwd()))
         from supportscripts.dbtablecreate import db_table_create
         from supportscripts.randomusergenerator import random_user_generator
+        from supportscripts.randompostgenerator import random_post_generator
     except Exception as error:
         print(f'ERROR - [Main:S3] - {str(error)}')
 
@@ -33,7 +35,15 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Main:S4] - {str(error)}')
 
-    # Calling "db_table_create" Function:S5
+    # Removing Existing Database File If Present:S5
+    try:
+        if database_file_path.exists():
+            database_file_path.unlink()
+            print(f'SUCCESS - Existing Database File Removed: {database_file_path}')
+    except Exception as error:
+        print(f'ERROR - [Main:S5] - {str(error)}')
+
+    # Calling "db_table_create" Function:S6
     try:
         db_table_create_backend_response = db_table_create(database_file_path = str(database_file_path))
         if db_table_create_backend_response['status'] == 'ERROR':
@@ -42,9 +52,9 @@ if __name__ == '__main__':
         elif db_table_create_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {db_table_create_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S5] - {str(error)}')
+        print(f'ERROR - [Main:S6] - {str(error)}')
 
-    # Calling "random_user_generator" Function:S6
+    # Calling "random_user_generator" Function:S7
     try:
         random_user_generator_backend_response = random_user_generator(database_file_path = str(database_file_path), user_count = USER_COUNT)
         if random_user_generator_backend_response['status'] == 'ERROR':
@@ -53,43 +63,15 @@ if __name__ == '__main__':
         elif random_user_generator_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {random_user_generator_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S6] - {str(error)}')
+        print(f'ERROR - [Main:S7] - {str(error)}')
 
-
-
-
-
-
-
-# from faker import Faker
-# import random
-
-# fake = Faker()
-
-# def generate_social_post():
-
-#     # Generate 20-word title
-#     title = " ".join(fake.words(nb=20)).capitalize()
-
-#     # Generate 3-5 paragraphs
-#     paragraphs = []
-
-#     for _ in range(random.randint(3, 5)):
-#         word_count = random.randint(50, 100)
-
-#         words = fake.words(nb=word_count)
-#         paragraph = " ".join(words).capitalize() + "."
-
-#         paragraphs.append(paragraph)
-
-#     return {
-#         "title": title,
-#         "content": "\n\n".join(paragraphs)
-#     }
-
-
-# # Generate only ONE post
-# post = generate_social_post()
-
-# print("TITLE:", post["title"])
-# print("\nCONTENT:\n", post["content"])
+    # Calling "random_post_generator" Function:S8
+    try:
+        random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = POST_COUNT)
+        if random_post_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{random_post_generator_backend_response['file_name']}:{random_post_generator_backend_response['step']}] - {random_post_generator_backend_response['message']}")
+            sys.exit(1)
+        elif random_post_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {random_post_generator_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Main:S8] - {str(error)}')
