@@ -23,6 +23,7 @@ if __name__ == '__main__':
         from supportscripts.dbtablecreate import db_table_create
         from supportscripts.randomusergenerator import random_user_generator
         from supportscripts.randompostgenerator import random_post_generator
+        from supportscripts.posttousermapping import post_to_user_mapping
     except Exception as error:
         print(f'ERROR - [Main:S3] - {str(error)}')
 
@@ -75,3 +76,14 @@ if __name__ == '__main__':
             print(f"SUCCESS - {random_post_generator_backend_response['message']}")
     except Exception as error:
         print(f'ERROR - [Main:S8] - {str(error)}')
+
+    # Calling "post_to_user_mapping" Function:S9
+    try:
+        post_to_user_mapping_backend_response = post_to_user_mapping(database_file_path = str(database_file_path))
+        if post_to_user_mapping_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{post_to_user_mapping_backend_response['file_name']}:{post_to_user_mapping_backend_response['step']}] - {post_to_user_mapping_backend_response['message']}")
+            sys.exit(1)
+        elif post_to_user_mapping_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {post_to_user_mapping_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Main:S9] - {str(error)}')
