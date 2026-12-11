@@ -24,8 +24,8 @@ def users_api_endpoint(database_file_path: str) -> dict[str, str]:
             SELECT user_name, user_age, user_email, user_address, user_city, user_country
             FROM user_details
         ''')
-        users_api_endpoint_db_connection.close()
         user_details_json = json.dumps([dict(zip(['user_name', 'user_age', 'user_email', 'user_address', 'user_city', 'user_country'], user_details_row)) for user_details_row in users_api_endpoint_db_cursor.fetchall()])
+        users_api_endpoint_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-API-Endpoint', 'step' : '3', 'message' : str(error)}
 

@@ -3,8 +3,9 @@ if __name__ == '__main__':
     # Importing Python Modules:S1
     try:
         import sys
+        import json
         from pathlib import Path
-        from flask import Flask, jsonify
+        from flask import Flask, jsonify, Response
     except Exception as error:
         print(f'ERROR - [App:S1] - {str(error)}')
 
@@ -13,6 +14,7 @@ if __name__ == '__main__':
         sys.path.append(str(Path.cwd()))
         from supportscripts.apibackend.homeroute import home_route
         from supportscripts.apibackend.usersapiendpoint import users_api_endpoint
+        from supportscripts.apibackend.postsapiendpoint import posts_api_endpoint
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
 
@@ -48,12 +50,25 @@ if __name__ == '__main__':
             users_api_endpoint_backend_response = users_api_endpoint(database_file_path = str(database_file_path))
             if users_api_endpoint_backend_response['status'] == 'ERROR':
                 return jsonify({'status' : 'ERROR', 'message' : users_api_endpoint_backend_response['message']}), 500
-            return jsonify({'status' : 'SUCCESS', 'message' : users_api_endpoint_backend_response['message']}), 200
+            users_api_response_dict = {'status' : 'SUCCESS', 'users' : json.loads(users_api_endpoint_backend_response['message'])}
+            return Response(json.dumps(users_api_response_dict), status = 200, mimetype = 'application/json')
     except Exception as error:
         print(f'ERROR - [App:S6] - {str(error)}')
 
-    # Running Flask Application:S7
+    # Defining Posts Route "/api/posts":S7
+    try:
+        @app.route('/api/posts')
+        def posts():
+            posts_api_endpoint_backend_response = posts_api_endpoint(database_file_path = str(database_file_path))
+            if posts_api_endpoint_backend_response['status'] == 'ERROR':
+                return jsonify({'status' : 'ERROR', 'message' : posts_api_endpoint_backend_response['message']}), 500
+            posts_api_response_dict = {'status' : 'SUCCESS', 'posts' : json.loads(posts_api_endpoint_backend_response['message'])}
+            return Response(json.dumps(posts_api_response_dict), status = 200, mimetype = 'application/json')
+    except Exception as error:
+        print(f'ERROR - [App:S7] - {str(error)}')
+
+    # Running Flask Application:S8
     try:
         app.run(host = '0.0.0.0', port = 5000, debug = True)
     except Exception as error:
-        print(f'ERROR - [App:S7] - {str(error)}')
+        print(f'ERROR - [App:S8] - {str(error)}')
