@@ -8,7 +8,7 @@
 
 A lightweight, configurable pipeline that creates synthetic users, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information.
 
-> **Current scope:** This repository implements the database-generation layer. A web interface, API, and authentication system are not implemented yet.
+> **Current scope:** The runnable implementation is the database-generation pipeline. `app.py` and the modules in `supportscripts/apibackend/` are comment-only placeholders; a web interface, API, and authentication system are not implemented yet.
 
 ## Contents
 
@@ -20,6 +20,7 @@ A lightweight, configurable pipeline that creates synthetic users, posts, author
 - [Explore the data](#explore-the-data)
 - [Project structure](#project-structure)
 - [Behavior and limitations](#behavior-and-limitations)
+- [License](#license)
 
 ## Features
 
@@ -51,7 +52,7 @@ cd Social-Media-Web-Apps
 uv sync
 ```
 
-The project depends on `faker` and `python-dotenv`. SQLite support is included in Python's standard library.
+The project depends on `faker`, `flask`, and `python-dotenv`. The data-generation pipeline uses Faker and python-dotenv; Flask is declared as a dependency but is not yet used by the placeholder application. SQLite support is included in Python's standard library.
 
 ### 3. Configure generation
 
@@ -117,7 +118,7 @@ flowchart LR
     F --> G[Generate reactions]
 ```
 
-`dummydatacreate.py` orchestrates the stages in order. Each support function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
+`dummydatacreate.py` orchestrates the stages in order using the five helper functions in `supportscripts/dummydatageneration/`. Each helper function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
 
 ## Database model
 
@@ -194,19 +195,25 @@ These totals count reaction **records**, not distinct users; the generator permi
 
 ```text
 Social-Media-Web-Apps/
+├── app.py                               # Application entry point placeholder
 ├── dummydatacreate.py                   # Pipeline entry point
 ├── supportscripts/
-│   ├── dbtablecreate.py                 # Database schema creation
-│   ├── randomusergenerator.py           # Synthetic user generation
-│   ├── randompostgenerator.py           # Synthetic post generation
-│   ├── posttousermapping.py             # Random author assignment
-│   └── postlikemap.py                   # Random reaction generation
+│   ├── apibackend/
+│   │   ├── dbstatus.py                  # Database status placeholder
+│   │   └── homeroute.py                 # Home route placeholder
+│   └── dummydatageneration/
+│       ├── dbtablecreate.py             # Database schema creation
+│       ├── randomusergenerator.py       # Synthetic user generation
+│       ├── randompostgenerator.py       # Synthetic post generation
+│       ├── posttousermapping.py         # Random author assignment
+│       └── postlikemap.py               # Random reaction generation
 ├── database/
 │   └── DummySocialMedia.db              # Generated at runtime; Git-ignored
 ├── .env.example                         # Sample generation settings
 ├── .python-version                      # Pinned Python interpreter
 ├── pyproject.toml                       # Project metadata and dependencies
 ├── uv.lock                              # Dependency lockfile
+├── LICENSE                              # MIT license
 └── README.md
 ```
 
@@ -218,4 +225,32 @@ Social-Media-Web-Apps/
 - **Foreign keys are declared but not enabled:** The scripts do not turn on SQLite's connection-level foreign-key enforcement.
 - **Authorship uniqueness is not enforced by the schema:** The pipeline creates one mapping per post on a fresh run, but rerunning the mapping function independently can add duplicates.
 - **Run from the repository root:** The database location is resolved from the current working directory.
-- **No web application yet:** There are no HTTP routes, frontend components, authentication flows, or user-facing CRUD operations in the current implementation.
+- **No runnable web application yet:** `app.py`, `supportscripts/apibackend/dbstatus.py`, and `supportscripts/apibackend/homeroute.py` contain only comments. There are no implemented HTTP routes, frontend components, authentication flows, or user-facing CRUD operations.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+```text
+MIT License
+
+Copyright (c) 2026 Soumalya Mondal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
