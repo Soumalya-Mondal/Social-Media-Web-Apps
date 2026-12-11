@@ -7,7 +7,7 @@
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![uv](https://img.shields.io/badge/Package_Manager-uv-DE5FE9?logo=uv&logoColor=white)
 
-A lightweight, configurable pipeline that creates synthetic users, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and database record counts as JSON.
+A lightweight, configurable pipeline that creates synthetic users with demo password hashes, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and database record counts as JSON.
 
 > **Current scope:** The project implements a database-generation pipeline and two read-only API endpoints: `GET /` and `GET /status`. It does not yet include a frontend, authentication, or endpoints for browsing or changing users, posts, and reactions.
 
@@ -28,6 +28,7 @@ A lightweight, configurable pipeline that creates synthetic users, posts, author
 ## Features
 
 - **Synthetic user profiles** — Generate names, ages, email addresses, and address details with Faker.
+- **Demo password hashes** — Store a separately salted Argon2id hash of the fixed demo password `1234` for each generated user; this does not implement authentication.
 - **Generated post content** — Create titles and multi-paragraph bodies with unique post IDs.
 - **Random authorship** — Assign each generated post to a randomly selected user.
 - **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
@@ -60,6 +61,7 @@ uv sync
 
 | Dependency | Minimum declared version | Purpose |
 | --- | --- | --- |
+| `argon2-cffi` | `25.1.0` | Argon2 password hashing for generated users |
 | `faker` | `40.69.0` | Synthetic profile and post content |
 | `flask` | `3.1.3` | JSON API and development server |
 | `python-dotenv` | `1.2.4` | Load generation settings from `.env` |
@@ -144,7 +146,7 @@ uv run --python 3.11 app.py
 
 Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts. Creating posts without any users, or requesting reactions without both users and posts, fails when choosing a random ID from an empty list.
 
-These settings control generation only; they do not change the API host, port, or debug mode, which are fixed in `app.py`. There is no command-line count option or configurable database path.
+These settings control generation counts only; they do not change the API host, port, or debug mode, which are fixed in `app.py`. The demo password and Argon2 parameters are also fixed in `randomusergenerator.py`; see [Demo password hashes](#demo-password-hashes). There is no command-line count option or configurable database path.
 
 The generated database and local `.env` file are excluded from Git through `.gitignore`.
 
@@ -219,12 +221,14 @@ flowchart LR
 
 | Table | Purpose | Main fields |
 | --- | --- | --- |
-| `user_details` | User profiles | `user_id`, `user_name`, `user_age`, `user_email`, address fields, `row_inserted_at` |
+| `user_details` | User profiles and demo password hashes | `user_id`, `user_name`, `user_age`, `user_email`, `user_password_hash`, address fields, `row_inserted_at` |
 | `post_details` | Post content | `post_id`, `post_title`, `post_body`, `post_inserted_at` |
 | `post_to_user_map` | Post authorship | `post_id`, `user_id`, `row_inserted_at` |
 | `post_like_map` | User reactions to posts | `post_id`, `user_id`, `like_status` |
 
 Every table also has an auto-incrementing integer `id` primary key.
+
+The schema requires unique user and post IDs, checks that IDs are eight characters long, constrains user ages to 18–60, checks that email values contain `@`, and restricts reaction statuses to `Like` or `DisLiKe`. `user_password_hash` is a required `TEXT NOT NULL` field; the schema does not validate the hash format or require unique email addresses.
 
 ### Relationships and generated values
 
@@ -235,6 +239,23 @@ Every table also has an auto-incrementing integer `id` primary key.
 - Both mapping tables declare foreign keys to `user_details` and `post_details`.
 - Reaction status values are exactly `Like` and `DisLiKe`.
 - User, post, and authorship timestamps use ISO 8601 formatting with the **Asia/Kolkata** timezone. Reaction records do not have timestamps.
+
+### Demo password hashes
+
+`random_user_generator()` creates an `argon2.PasswordHasher` and calls `password_hasher.hash('1234')` for every user. Only the resulting encoded hash is stored in `user_password_hash`; there is no plaintext password column. The hasher uses Argon2id by default and generates a fresh random salt for each hash, so users with the same demo password receive different hashes.
+
+The generator explicitly sets these parameters:
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `time_cost` | `3` | Number of iterations |
+| `memory_cost` | `65536` | Memory cost in KiB: **64 MiB per hash** |
+| `parallelism` | `4` | Number of parallel lanes |
+| `hash_len` | `32` | Hash length in bytes |
+| `salt_len` | `16` | Salt length in bytes |
+
+> [!WARNING]
+> `1234` is a hard-coded, shared password for synthetic data only, not a secure credential policy. The project has no login, password-verification, registration, or password-management endpoints. Do not use these generated credentials for real accounts.
 
 ## Explore the data
 
@@ -298,7 +319,7 @@ Social-Media-Web-Apps/
 │   │   └── homeroute.py                 # Home response helper
 │   └── dummydatageneration/
 │       ├── dbtablecreate.py             # Database schema creation
-│       ├── randomusergenerator.py       # Synthetic user generation
+│       ├── randomusergenerator.py       # Synthetic users and Argon2 password hashes
 │       ├── randompostgenerator.py       # Synthetic post generation
 │       ├── posttousermapping.py         # Random author assignment
 │       └── postlikemap.py               # Random reaction generation
@@ -317,12 +338,14 @@ Social-Media-Web-Apps/
 ## Behavior and limitations
 
 - **Fresh datasets only:** The entry point replaces the database rather than updating or preserving existing records.
+- **No schema migrations:** `db_table_create()` uses `CREATE TABLE IF NOT EXISTS`, so it does not add `user_password_hash` to an older `user_details` table. Back up any existing data before regenerating through `dummydatacreate.py`; calling table creation alone does not upgrade an existing database. `/status` only counts rows and does not check for this column.
 - **Random, non-reproducible data:** Generation has no configurable seed. Profiles and post content are synthetic, not real social-media data.
 - **Repeated reactions are allowed:** The same user can have multiple records, including different statuses, for the same post. The table does not represent one current reaction per user and post.
 - **Foreign keys are declared but not enabled:** The scripts do not turn on SQLite's connection-level foreign-key enforcement.
 - **Authorship uniqueness is not enforced by the schema:** The pipeline creates one mapping per post on a fresh run, but rerunning the mapping function independently can add duplicates.
 - **Run from the repository root:** The database location is resolved from the current working directory.
 - **Large counts take time:** Records are inserted one at a time. Mapping helpers load all user and post IDs into memory, and the schema has no additional indexes on the mapping columns. Start small before requesting millions of reactions.
+- **Password hashing adds cost:** Each user requires a separate Argon2 hash with a 64 MiB memory cost. Increasing `USER_COUNT` adds hashing work; the user-generation loop processes users sequentially.
 - **Generation is not atomic:** Tables and generation stages commit separately. A failed run can leave a partially populated database. Some entry-point exceptions are printed without immediately terminating, so inspect the console for `ERROR` messages as well as the exit code.
 - **Development-only API:** Debug mode is enabled, database errors are returned directly, and there is no authentication or authorization. No frontend or user-facing CRUD operations are implemented.
 - **Script-based startup:** The Flask application is created inside `if __name__ == '__main__'`. Use `uv run app.py`; simply importing `app` or using `flask --app app run` does not construct the application.
@@ -334,6 +357,8 @@ Social-Media-Web-Apps/
 | --- | --- |
 | `uv` cannot locate the pinned Python interpreter | Select an available Python version satisfying `>=3.11` with `--python` for both synchronization and execution. |
 | A Python module cannot be imported | Run `uv sync`, then use `uv run` from the repository root so the installed dependencies are available. |
+| User generation reports `No module named 'argon2'` | Run `uv sync` to install the declared `argon2-cffi` dependency, then rerun using `uv run`. |
+| User generation reports `table user_details has no column named user_password_hash` | An older schema is being reused. Table creation alone does not migrate it; back up the data before running `dummydatacreate.py`, which replaces the database with the current schema. |
 | `/status` says `Database File Does Not Exist` | Generate the dataset first, or check that both scripts were launched from the same repository root. This response intentionally uses HTTP `200`. |
 | `/status` returns `no such table: ...` | The database exists but lacks an expected table. Review generation errors; back up any existing data before rerunning the generator. |
 | Generation fails while choosing a random ID | Check that users exist before assigning authors, and that both users and posts exist before generating reactions. |

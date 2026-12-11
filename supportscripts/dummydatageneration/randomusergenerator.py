@@ -9,6 +9,7 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
         import sqlite3
         import secrets
         import string
+        from argon2 import PasswordHasher
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '1', 'message' : str(error)}
 
@@ -24,7 +25,19 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '3', 'message' : str(error)}
 
-    # Generating Random User Data And Inserting Into "user_details" Table:S4
+    # Creating Password Hasher Object:S4
+    try:
+        password_hasher = PasswordHasher(
+            time_cost = 3,
+            memory_cost = 65536,
+            parallelism = 4,
+            hash_len = 32,
+            salt_len = 16
+        )
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '4', 'message' : str(error)}
+
+    # Generating Random User Data And Inserting Into "user_details" Table:S5
     try:
         random_user_generator_db_connection = sqlite3.connect(database_file_path_object)
         random_user_generator_db_cursor = random_user_generator_db_connection.cursor()
@@ -42,16 +55,18 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
                     user_name,
                     user_age,
                     user_email,
+                    user_password_hash,
                     user_address,
                     user_city,
                     user_country,
                     row_inserted_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 generated_user_id,
                 faker_object.name(),
                 faker_object.random_int(min = 18, max = 60),
                 faker_object.email(),
+                password_hasher.hash('1234'),
                 faker_object.street_address(),
                 faker_object.city(),
                 faker_object.country(),
@@ -60,7 +75,7 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
         random_user_generator_db_connection.commit()
         random_user_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '5', 'message' : str(error)}
 
-    # Return Success:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Random-User-Generator', 'step' : '5', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}
+    # Return Success:S6
+    return {'status' : 'SUCCESS', 'file_name' : 'Random-User-Generator', 'step' : '6', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}

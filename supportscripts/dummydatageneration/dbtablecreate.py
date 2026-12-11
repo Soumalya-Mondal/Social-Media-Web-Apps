@@ -23,6 +23,7 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
                 user_name TEXT NOT NULL,
                 user_age INTEGER NOT NULL CHECK (user_age BETWEEN 18 AND 60),
                 user_email TEXT NOT NULL CHECK (user_email LIKE '%@%'),
+                user_password_hash TEXT NOT NULL,
                 user_address TEXT NOT NULL DEFAULT 'Unknown',
                 user_city TEXT NOT NULL DEFAULT 'Unknown',
                 user_country TEXT NOT NULL DEFAULT 'Unknown',
