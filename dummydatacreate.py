@@ -1,4 +1,4 @@
-# Define Main Function
+# Define Dummy Data Create Function
 if __name__ == '__main__':
     # Importing Python Module:S1
     try:
@@ -7,7 +7,7 @@ if __name__ == '__main__':
         from pathlib import Path
         from dotenv import load_dotenv
     except Exception as error:
-        print(f'ERROR - [Main:S1] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S1] - {str(error)}')
 
     # Loading Environment Variables From ".env" File:S2
     try:
@@ -16,7 +16,7 @@ if __name__ == '__main__':
         POST_COUNT = int(os.getenv('POST_COUNT', '100'))
         POST_LIKE_COUNT = int(os.getenv('POST_LIKE_COUNT', '100000'))
     except Exception as error:
-        print(f'ERROR - [Main:S2] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S2] - {str(error)}')
 
     # Appending System Path & Importing User-Define Function:S3
     try:
@@ -27,7 +27,7 @@ if __name__ == '__main__':
         from supportscripts.posttousermapping import post_to_user_mapping
         from supportscripts.postlikemap import post_like_map
     except Exception as error:
-        print(f'ERROR - [Main:S3] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S3] - {str(error)}')
 
     # Define Folder & File Path:S4
     try:
@@ -36,7 +36,7 @@ if __name__ == '__main__':
         database_folder_path.mkdir(parents = True, exist_ok = True)
         database_file_path = Path(database_folder_path) / 'DummySocialMedia.db'
     except Exception as error:
-        print(f'ERROR - [Main:S4] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S4] - {str(error)}')
 
     # Removing Existing Database File If Present:S5
     try:
@@ -44,7 +44,7 @@ if __name__ == '__main__':
             database_file_path.unlink()
             print(f'SUCCESS - Existing Database File Removed: {database_file_path}')
     except Exception as error:
-        print(f'ERROR - [Main:S5] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S5] - {str(error)}')
 
     # Calling "db_table_create" Function:S6
     try:
@@ -55,7 +55,7 @@ if __name__ == '__main__':
         elif db_table_create_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {db_table_create_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S6] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S6] - {str(error)}')
 
     # Calling "random_user_generator" Function:S7
     try:
@@ -66,7 +66,7 @@ if __name__ == '__main__':
         elif random_user_generator_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {random_user_generator_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S7] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
 
     # Calling "random_post_generator" Function:S8
     try:
@@ -77,7 +77,7 @@ if __name__ == '__main__':
         elif random_post_generator_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {random_post_generator_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S8] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
 
     # Calling "post_to_user_mapping" Function:S9
     try:
@@ -88,7 +88,7 @@ if __name__ == '__main__':
         elif post_to_user_mapping_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {post_to_user_mapping_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S9] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S9] - {str(error)}')
 
     # Calling "post_like_map" Function:S10
     try:
@@ -99,4 +99,4 @@ if __name__ == '__main__':
         elif post_like_map_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {post_like_map_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Main:S10] - {str(error)}')
+        print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')

@@ -75,7 +75,7 @@ POST_LIKE_COUNT=1000
 Run from the repository root:
 
 ```bash
-uv run main.py
+uv run dummydatacreate.py
 ```
 
 The pipeline prints progress messages and writes the generated data to:
@@ -88,12 +88,12 @@ To override the pinned Python version, use the same supported interpreter for bo
 
 ```bash
 uv sync --python 3.11
-uv run --python 3.11 main.py
+uv run --python 3.11 dummydatacreate.py
 ```
 
 ## Configuration
 
-`main.py` loads `.env` with `python-dotenv`. Environment variables already set in the process take precedence over values in `.env`.
+`dummydatacreate.py` loads `.env` with `python-dotenv`. Environment variables already set in the process take precedence over values in `.env`.
 
 | Variable | Controls | `.env.example` value | Fallback when unset |
 | --- | --- | ---: | ---: |
@@ -117,7 +117,7 @@ flowchart LR
     F --> G[Generate reactions]
 ```
 
-`main.py` orchestrates the stages in order. Each support function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
+`dummydatacreate.py` orchestrates the stages in order. Each support function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
 
 ## Database model
 
@@ -194,7 +194,7 @@ These totals count reaction **records**, not distinct users; the generator permi
 
 ```text
 Social-Media-Web-Apps/
-├── main.py                              # Pipeline entry point
+├── dummydatacreate.py                   # Pipeline entry point
 ├── supportscripts/
 │   ├── dbtablecreate.py                 # Database schema creation
 │   ├── randomusergenerator.py           # Synthetic user generation
