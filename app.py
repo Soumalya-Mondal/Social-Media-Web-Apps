@@ -13,7 +13,7 @@ if __name__ == '__main__':
     try:
         sys.path.append(str(Path.cwd()))
         from supportscripts.apibackend.homeroute import home_route
-        from supportscripts.apibackend.dbstatus import db_status
+        from supportscripts.apibackend.serverstatus import server_status
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
         raise SystemExit(1)
@@ -50,10 +50,10 @@ if __name__ == '__main__':
     try:
         @app.route('/status')
         def status():
-            db_status_backend_response = db_status(database_file_path = str(database_file_path))
-            if db_status_backend_response['status'] == 'ERROR':
-                return jsonify({'status' : 'ERROR', 'message' : db_status_backend_response['message']}), 500
-            return jsonify({'status' : 'SUCCESS', 'message' : db_status_backend_response['message']}), 200
+            server_status_backend_response = server_status(database_file_path = str(database_file_path))
+            if server_status_backend_response['status'] == 'ERROR':
+                return jsonify({'status' : 'ERROR', 'message' : server_status_backend_response['message']}), 500
+            return jsonify({'status' : 'SUCCESS', 'message' : server_status_backend_response['message']}), 200
     except Exception as error:
         print(f'ERROR - [App:S6] - {str(error)}')
         raise SystemExit(1)

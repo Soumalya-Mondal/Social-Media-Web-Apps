@@ -7,7 +7,7 @@
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![uv](https://img.shields.io/badge/Package_Manager-uv-DE5FE9?logo=uv&logoColor=white)
 
-A lightweight, configurable pipeline that creates synthetic users with demo password hashes, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and database record counts as JSON.
+A lightweight, configurable pipeline that creates synthetic users with demo password hashes, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and server record counts as JSON.
 
 > **Current scope:** The project implements a database-generation pipeline and two read-only API endpoints: `GET /` and `GET /status`. It does not yet include a frontend, authentication, or endpoints for browsing or changing users, posts, and reactions.
 
@@ -34,7 +34,7 @@ A lightweight, configurable pipeline that creates synthetic users with demo pass
 - **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
 - **Configurable volume** — Control user, post, and reaction counts through environment variables.
 - **Local storage** — Store all records in a single SQLite database; no database server is required.
-- **Database status API** — Retrieve user, post, authorship, and reaction counts through `GET /status`.
+- **Server status API** — Retrieve user, post, authorship, and reaction counts through `GET /status`.
 - **Stage-level reporting** — Receive success messages or errors identifying the script and processing step.
 
 ## Quick start
@@ -157,7 +157,7 @@ Both endpoints return JSON with `status` and `message` fields. The HTTP handlers
 | Method | Path | Purpose | HTTP status |
 | --- | --- | --- | --- |
 | `GET` | `/` | Confirm that the home handler responds | `200` on success; `500` if the helper reports an error |
-| `GET` | `/status` | Check database existence and count records in the four project tables | `200` on success, including a missing database; `500` on a database query error |
+| `GET` | `/status` | Check server-side database existence and count records in the four project tables | `200` on success, including a missing database; `500` on a database query error |
 
 ### Home response
 
@@ -168,14 +168,14 @@ Both endpoints return JSON with `status` and `message` fields. The HTTP handlers
 }
 ```
 
-### Database status response
+### Server status response
 
 For the smaller quick-start dataset:
 
 ```json
 {
   "status": "SUCCESS",
-  "message": "Database Status: Users=10, Posts=100, Mappings=100, Likes=1000"
+  "message": "Server Status: Users=10, Posts=100, Mappings=100, Likes=1000"
 }
 ```
 
@@ -215,7 +215,7 @@ flowchart LR
 
 `dummydatacreate.py` orchestrates the stages in order using the five helper functions in `supportscripts/dummydatageneration/`. Each helper function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
 
-`app.py` is a separate entry point. It registers the two Flask routes and delegates to `home_route()` and `db_status(database_file_path)`. Starting the API does not run the generator, create tables, or reset the database. Both entry points resolve `database/DummySocialMedia.db` relative to the current working directory.
+`app.py` is a separate entry point. It registers the two Flask routes and delegates to `home_route()` and `server_status(database_file_path)`. Starting the API does not run the generator, create tables, or reset the database. Both entry points resolve `database/DummySocialMedia.db` relative to the current working directory.
 
 ## Database model
 
@@ -315,7 +315,7 @@ Social-Media-Web-Apps/
 ├── dummydatacreate.py                   # Pipeline entry point
 ├── supportscripts/
 │   ├── apibackend/
-│   │   ├── dbstatus.py                  # Database existence and record counts
+│   │   ├── serverstatus.py              # Database existence and record counts
 │   │   └── homeroute.py                 # Home response helper
 │   └── dummydatageneration/
 │       ├── dbtablecreate.py             # Database schema creation
