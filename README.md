@@ -9,7 +9,7 @@
 
 A lightweight, configurable pipeline that creates synthetic users with demo password hashes, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and server record counts as JSON.
 
-> **Current scope:** The project implements a database-generation pipeline and two read-only API endpoints: `GET /` and `GET /status`. It does not yet include a frontend, authentication, or endpoints for browsing or changing users, posts, and reactions.
+> **Current scope:** The project implements a database-generation pipeline and two read-only API endpoints: `GET /` and `GET /status`. The `templates/` directory contains a standalone sample page, stylesheet, and JavaScript file, but they are not connected to Flask. There is no integrated social-media frontend, authentication, or API for browsing or changing users, posts, and reactions.
 
 ## Contents
 
@@ -18,8 +18,10 @@ A lightweight, configurable pipeline that creates synthetic users with demo pass
 - [Configuration](#configuration)
 - [API reference](#api-reference)
 - [How it works](#how-it-works)
+- [Python script reference](#python-script-reference)
 - [Database model](#database-model)
 - [Explore the data](#explore-the-data)
+- [Sample page](#sample-page)
 - [Project structure](#project-structure)
 - [Behavior and limitations](#behavior-and-limitations)
 - [Troubleshooting](#troubleshooting)
@@ -96,13 +98,15 @@ Run from the repository root:
 uv run dummydatacreate.py
 ```
 
-The pipeline prints stage-level success or error messages and writes the generated data to:
+The pipeline creates the `database/` directory if needed, prints stage-level success or error messages, and writes the generated data to:
 
 ```text
 database/DummySocialMedia.db
 ```
 
 With the smaller configuration above, a successful run creates **10 users, 100 posts, 100 authorship mappings, and 1,000 reaction records**.
+
+Check the output for errors before starting the API. A helper-reported failure exits with code `1`, but some exceptions caught by the entry point only print an error and allow later stages to run; the exit code alone is not a reliable success check.
 
 ### 5. Start the API
 
@@ -144,7 +148,12 @@ uv run --python 3.11 app.py
 | `POST_COUNT` | Number of posts | `1000` | `100` |
 | `POST_LIKE_COUNT` | Number of reaction records, across both statuses | `1000000` | `100000` |
 
-Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts. Creating posts without any users, or requesting reactions without both users and posts, fails when choosing a random ID from an empty list.
+Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts:
+
+- Zero or negative counts skip that generator's insertion loop; negative counts are not rejected and may still appear in its success message.
+- With posts but no users, authorship assignment fails when choosing a random user ID.
+- A positive reaction count requires both users and posts; otherwise reaction generation fails when choosing a random ID from an empty list.
+- Non-integer values cause a configuration error, but the entry point can continue into later stages, including database deletion, and finish with exit code `0` despite errors. Validate `.env` before running and back up existing data first.
 
 These settings control generation counts only; they do not change the API host, port, or debug mode, which are fixed in `app.py`. The demo password source and Argon2 parameters are fixed in `randomusergenerator.py`; see [Demo password hashes](#demo-password-hashes). There is no command-line count option or configurable database path.
 
@@ -152,7 +161,7 @@ The generated database and local `.env` file are excluded from Git through `.git
 
 ## API reference
 
-Both endpoints return JSON with `status` and `message` fields. The HTTP handlers do not expose the helpers' internal `file_name` or `step` fields.
+Both endpoints return JSON with `status` and `message` fields. The HTTP handlers do not expose the helpers' internal `file_name` or `step` fields. Flask also supplies the usual automatic `HEAD` and `OPTIONS` handling for these routes; no application routes for `POST`, `PUT`, `PATCH`, or `DELETE` are defined.
 
 | Method | Path | Purpose | HTTP status |
 | --- | --- | --- | --- |
@@ -217,22 +226,41 @@ flowchart LR
 
 `app.py` is a separate entry point. It registers the two Flask routes and delegates to `home_route()` and `server_status(database_file_path)`. Starting the API does not run the generator, create tables, or reset the database. Both entry points resolve `database/DummySocialMedia.db` relative to the current working directory.
 
+## Python script reference
+
+The project contains **nine Python scripts**: two entry points, five generation helpers, and two API helpers.
+
+| Script | Entry point or function | Responsibility |
+| --- | --- | --- |
+| `app.py` | `uv run app.py` | Construct the Flask app, register `/` and `/status`, and start the development server |
+| `dummydatacreate.py` | `uv run dummydatacreate.py` | Load counts, create the database directory, delete any existing database, and call the generation helpers in order |
+| `supportscripts/dummydatageneration/dbtablecreate.py` | `db_table_create(database_file_path)` | Create the four SQLite tables if they do not already exist |
+| `supportscripts/dummydatageneration/randomusergenerator.py` | `random_user_generator(database_file_path, user_count)` | Generate unique user IDs, Faker profiles, Argon2id demo password hashes, and timestamps |
+| `supportscripts/dummydatageneration/randompostgenerator.py` | `random_post_generator(database_file_path, post_count)` | Generate unique post IDs, titles, bodies, and timestamps |
+| `supportscripts/dummydatageneration/posttousermapping.py` | `post_to_user_mapping(database_file_path)` | Load all user and post IDs, choose one random author for each post, and insert authorship rows |
+| `supportscripts/dummydatageneration/postlikemap.py` | `post_like_map(database_file_path, post_like_count)` | Load all user and post IDs and insert randomly selected user–post–status combinations |
+| `supportscripts/apibackend/homeroute.py` | `home_route()` | Return the home-route success message without accessing the database |
+| `supportscripts/apibackend/serverstatus.py` | `server_status(database_file_path)` | Check database-file existence and query record counts for all four tables |
+
+The generation helpers and `server_status()` accept the database path explicitly; `home_route()` takes no arguments. All helpers return a dictionary with `status`, `file_name`, `step`, and `message`, and do not load `.env` themselves. Running a helper file directly does not generate data or start a server—it only defines its function. Call the two entry-point scripts for the normal workflow.
+
 ## Database model
 
 | Table | Purpose | Main fields |
 | --- | --- | --- |
-| `user_details` | User profiles and demo password hashes | `user_id`, `user_name`, `user_age`, `user_email`, `user_password_hash`, address fields, `row_inserted_at` |
+| `user_details` | User profiles and demo password hashes | `user_id`, `user_name`, `user_age`, `user_email`, `user_password_hash`, `user_address`, `user_city`, `user_country`, `row_inserted_at` |
 | `post_details` | Post content | `post_id`, `post_title`, `post_body`, `post_inserted_at` |
 | `post_to_user_map` | Post authorship | `post_id`, `user_id`, `row_inserted_at` |
 | `post_like_map` | User reactions to posts | `post_id`, `user_id`, `like_status` |
 
-Every table also has an auto-incrementing integer `id` primary key.
+Every table also has an auto-incrementing integer `id` primary key. All listed fields are `NOT NULL`; `user_age` is an `INTEGER`, and the remaining fields are `TEXT`. The three address fields default to `'Unknown'` in the schema, although the generator supplies Faker values for them.
 
 The schema requires unique user and post IDs, checks that IDs are eight characters long, constrains user ages to 18–60, checks that email values contain `@`, and restricts reaction statuses to `Like` or `DisLiKe`. `user_password_hash` is a required `TEXT NOT NULL` field; the schema does not validate the hash format or require unique email addresses.
 
 ### Relationships and generated values
 
 - Users and posts receive **unique eight-character IDs** composed of uppercase letters and digits.
+- IDs and mapping choices use Python's `secrets` module; Faker supplies profile and post text. Neither source has a project-level seed setting.
 - User ages range from **18 to 60**.
 - Post titles contain **10–20 words**; bodies contain **3–5 paragraphs**, each with **50–100 words**.
 - During a fresh pipeline run, every post receives one author; a user may author multiple posts.
@@ -242,7 +270,7 @@ The schema requires unique user and post IDs, checks that IDs are eight characte
 
 ### Demo password hashes
 
-`random_user_generator()` creates an `argon2.PasswordHasher` and calls `password_hasher.hash(generated_user_id)` for every user, using each user's unique eight-character `user_id` as the demo password. Only the resulting encoded hash is stored in `user_password_hash`; there is no plaintext password column. The hasher uses Argon2id by default and generates a fresh random salt for each hash, so users with different demo passwords receive different hashes.
+`random_user_generator()` creates an `argon2.PasswordHasher` and calls `password_hasher.hash(generated_user_id)` for every user, using each user's unique eight-character `user_id` as the demo password. Only the resulting encoded hash is stored in `user_password_hash`; there is no plaintext password column. The hasher uses Argon2id by default and generates a fresh random salt for each hash, so hashing the same demo password again normally produces a different encoded hash.
 
 The generator explicitly sets these parameters:
 
@@ -307,6 +335,12 @@ LIMIT 10;
 
 These totals count reaction **records**, not distinct users; the generator permits repeated user–post pairs.
 
+## Sample page
+
+`templates/index.html` is a standalone **Hello, World!** page that loads `templates/style/style.css` and `templates/script/script.js`. You can open the HTML file directly in a browser to view the sample styling; the JavaScript only logs a message when the page loads.
+
+This is a placeholder, not a feed or dashboard. `app.py` does not call `render_template()`, serve these assets through a configured route, or connect the page to the API. Visiting `/` returns the JSON home response, not this HTML page.
+
 ## Project structure
 
 ```text
@@ -323,8 +357,13 @@ Social-Media-Web-Apps/
 │       ├── randompostgenerator.py       # Synthetic post generation
 │       ├── posttousermapping.py         # Random author assignment
 │       └── postlikemap.py               # Random reaction generation
+├── templates/                           # Standalone sample; not wired to Flask
+│   ├── index.html                       # Hello, World! page
+│   ├── style/style.css                  # Sample page styles
+│   └── script/script.js                 # DOM-ready console message
 ├── database/
 │   └── DummySocialMedia.db              # Generated at runtime; Git-ignored
+├── sample.txt                           # Reference snippets for Argon2 hashing/verification
 ├── .env.example                         # Sample generation settings
 ├── .env                                 # Local settings; user-created, Git-ignored
 ├── .gitignore                           # Excludes local data, environments, caches
@@ -337,7 +376,7 @@ Social-Media-Web-Apps/
 
 ## Behavior and limitations
 
-- **Fresh datasets only:** The entry point replaces the database rather than updating or preserving existing records.
+- **Fresh datasets only:** The entry point attempts to delete the database before creating a new dataset. If deletion fails, it prints an error and can continue against the old database; do not assume a clean reset after an error.
 - **No schema migrations:** `db_table_create()` uses `CREATE TABLE IF NOT EXISTS`, so it does not add `user_password_hash` to an older `user_details` table. Back up any existing data before regenerating through `dummydatacreate.py`; calling table creation alone does not upgrade an existing database. `/status` only counts rows and does not check for this column.
 - **Random, non-reproducible data:** Generation has no configurable seed. Profiles and post content are synthetic, not real social-media data.
 - **Repeated reactions are allowed:** The same user can have multiple records, including different statuses, for the same post. The table does not represent one current reaction per user and post.
@@ -347,7 +386,8 @@ Social-Media-Web-Apps/
 - **Large counts take time:** Records are inserted one at a time. Mapping helpers load all user and post IDs into memory, and the schema has no additional indexes on the mapping columns. Start small before requesting millions of reactions.
 - **Password hashing adds cost:** Each user requires a separate Argon2 hash with a 64 MiB memory cost. Increasing `USER_COUNT` adds hashing work; the user-generation loop processes users sequentially.
 - **Generation is not atomic:** Tables and generation stages commit separately. A failed run can leave a partially populated database. Some entry-point exceptions are printed without immediately terminating, so inspect the console for `ERROR` messages as well as the exit code.
-- **Development-only API:** Debug mode is enabled, database errors are returned directly, and there is no authentication or authorization. No frontend or user-facing CRUD operations are implemented.
+- **Development-only API:** Debug mode is enabled, database errors are returned directly, and there is no authentication or authorization. The sample page is not integrated, and no user-facing CRUD operations are implemented.
+- **Reference snippets are not application features:** `sample.txt` contains interactive Argon2 hashing and password-verification examples. Neither entry point uses it; it does not add login or verification endpoints.
 - **Script-based startup:** The Flask application is created inside `if __name__ == '__main__'`. Use `uv run app.py`; simply importing `app` or using `flask --app app run` does not construct the application.
 - **No automated test suite is included:** The repository does not currently contain tests or test-tool configuration.
 
@@ -363,6 +403,8 @@ Social-Media-Web-Apps/
 | `/status` returns `no such table: ...` | The database exists but lacks an expected table. Review generation errors; back up any existing data before rerunning the generator. |
 | Generation fails while choosing a random ID | Check that users exist before assigning authors, and that both users and posts exist before generating reactions. |
 | Counts do not match `.env` | Check for process-level environment variables overriding `.env`, and inspect the generation output for errors. |
+| Generation reports an invalid integer or a negative count | Set all counts to valid non-negative integers; use positive user and post counts when generating authorships and reactions. The scripts do not reject negative values or reliably stop after configuration errors. |
+| Visiting `/` shows JSON instead of the sample page | This is expected: the home route returns JSON. Open `templates/index.html` directly to view the standalone sample. |
 | `No time zone found with key Asia/Kolkata` | Ensure IANA timezone data is available to Python's `zoneinfo`, through the system timezone database or the `tzdata` package in the running environment. |
 | Port `5000` is already in use | Stop the process already using the port before starting `app.py`; the script's port is not configurable through `.env`. |
 
