@@ -77,7 +77,7 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 post_id TEXT NOT NULL CHECK (length(post_id) = 8),
                 user_id TEXT NOT NULL CHECK (length(user_id) = 8),
-                like_status TEXT NOT NULL CHECK (like_status IN ('Like', 'DisLiKe', 'Unknown')) DEFAULT 'Unknown',
+                like_status TEXT NOT NULL CHECK (like_status IN ('Like', 'DisLiKe')),
                 FOREIGN KEY (post_id) REFERENCES post_details(post_id),
                 FOREIGN KEY (user_id) REFERENCES user_details(user_id)
             )

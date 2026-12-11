@@ -26,7 +26,7 @@ A lightweight, configurable pipeline that creates synthetic users, posts, author
 - **Synthetic user profiles** — Generate names, ages, email addresses, and address details with Faker.
 - **Generated post content** — Create titles and multi-paragraph bodies with unique post IDs.
 - **Random authorship** — Assign each generated post to a randomly selected user.
-- **Simulated reactions** — Populate user–post interactions with `Like`, `DisLiKe`, or `Unknown` statuses.
+- **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
 - **Configurable volume** — Control user, post, and reaction counts through environment variables.
 - **Local storage** — Store all records in a single SQLite database; no database server is required.
 - **Stage-level reporting** — Receive success messages or errors identifying the script and processing step.
@@ -99,7 +99,7 @@ uv run --python 3.11 main.py
 | --- | --- | ---: | ---: |
 | `USER_COUNT` | Number of user profiles | `10` | `10` |
 | `POST_COUNT` | Number of posts | `1000` | `100` |
-| `POST_LIKE_COUNT` | Number of reaction records, across all three statuses | `1000000` | `100000` |
+| `POST_LIKE_COUNT` | Number of reaction records, across both statuses | `1000000` | `100000` |
 
 Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts.
 
@@ -137,7 +137,7 @@ Every table also has an auto-incrementing integer `id` primary key.
 - Post titles contain **10–20 words**; bodies contain **3–5 paragraphs**, each with **50–100 words**.
 - During a fresh pipeline run, every post receives one author; a user may author multiple posts.
 - Both mapping tables declare foreign keys to `user_details` and `post_details`.
-- Reaction status values are exactly `Like`, `DisLiKe`, and `Unknown`.
+- Reaction status values are exactly `Like` and `DisLiKe`.
 - User, post, and authorship timestamps use ISO 8601 formatting with the **Asia/Kolkata** timezone. Reaction records do not have timestamps.
 
 ## Explore the data
@@ -180,8 +180,7 @@ SELECT
     p.post_id,
     p.post_title,
     SUM(CASE WHEN r.like_status = 'Like' THEN 1 ELSE 0 END) AS like_count,
-    SUM(CASE WHEN r.like_status = 'DisLiKe' THEN 1 ELSE 0 END) AS dislike_count,
-    SUM(CASE WHEN r.like_status = 'Unknown' THEN 1 ELSE 0 END) AS unknown_count
+    SUM(CASE WHEN r.like_status = 'DisLiKe' THEN 1 ELSE 0 END) AS dislike_count
 FROM post_details AS p
 LEFT JOIN post_like_map AS r ON r.post_id = p.post_id
 GROUP BY p.post_id, p.post_title

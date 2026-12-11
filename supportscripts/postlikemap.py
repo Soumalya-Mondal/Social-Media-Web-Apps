@@ -5,6 +5,7 @@ def post_like_map(database_file_path: str, post_like_count: int) -> dict[str, st
         from pathlib import Path
         import sqlite3
         import secrets
+        import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '1', 'message' : str(error)}
 
@@ -48,12 +49,20 @@ def post_like_map(database_file_path: str, post_like_count: int) -> dict[str, st
             ''', (
                 secrets.choice(post_id_list),
                 secrets.choice(user_id_list),
-                secrets.choice(['Like', 'DisLiKe', 'Unknown'])
+                secrets.choice(['Like', 'DisLiKe'])
             ))
         post_like_map_insert_db_connection.commit()
         post_like_map_insert_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '5', 'message' : str(error)}
 
-    # Return Success:S6
-    return {'status' : 'SUCCESS', 'file_name' : 'Post-Like-Map', 'step' : '6', 'message' : f'{post_like_count} Post Like(s) Generated And Inserted Successfully'}
+    # Deleting "post_id" And "user_id" Lists And Garbage Collection:S6
+    try:
+        del post_id_list
+        del user_id_list
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '6', 'message' : str(error)}
+
+    # Return Success:S7
+    return {'status' : 'SUCCESS', 'file_name' : 'Post-Like-Map', 'step' : '7', 'message' : f'{post_like_count} Post Like(s) Generated And Inserted Successfully'}

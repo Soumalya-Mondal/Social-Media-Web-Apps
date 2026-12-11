@@ -7,6 +7,7 @@ def post_to_user_mapping(database_file_path: str) -> dict[str, str]:
         from zoneinfo import ZoneInfo
         import sqlite3
         import secrets
+        import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-To-User-Generator', 'step' : '1', 'message' : str(error)}
 
@@ -63,5 +64,12 @@ def post_to_user_mapping(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-To-User-Generator', 'step' : '6', 'message' : str(error)}
 
-    # Return Success:S7
-    return {'status' : 'SUCCESS', 'file_name' : 'Post-To-User-Generator', 'step' : '7', 'message' : 'Post-To-User Mapping Inserted Successfully'}
+    # Deleting Mapping Dictionary And Garbage Collection:S7
+    try:
+        del post_to_user_mapping_dict
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-To-User-Generator', 'step' : '7', 'message' : str(error)}
+
+    # Return Success:S8
+    return {'status' : 'SUCCESS', 'file_name' : 'Post-To-User-Generator', 'step' : '8', 'message' : 'Post-To-User Mapping Inserted Successfully'}
