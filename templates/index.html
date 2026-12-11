@@ -3,12 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sample Page</title>
-    <link rel="stylesheet" href="style/style.css">
+    <title>DummySocial</title>
+    <link rel="stylesheet" href="/static/style/style.css?v=12">
 </head>
 <body>
-    <h1>Hello, World!</h1>
-    <p>This is a sample HTML page.</p>
-    <script src="script/script.js"></script>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="/" class="brand">DummySocial</a>
+        </div>
+    </header>
+
+    <main class="container feed-layout">
+        <section class="feed" id="feed">
+            <!-- Posts are loaded here by JavaScript -->
+        </section>
+
+        <nav class="pagination" id="pagination" aria-label="Post pages">
+            <!-- Page buttons are generated here by JavaScript -->
+        </nav>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>&copy; 2026 DummySocial. All posts shown are dummy data.</p>
+        </div>
+    </footer>
+
+    <script src="/static/script/script.js?v=12"></script>
 </body>
 </html>

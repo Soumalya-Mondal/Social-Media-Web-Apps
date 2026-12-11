@@ -1,0 +1,23 @@
+<article class="post card" data-post-id="{{ post.post_id }}">
+    <header class="post-header">
+        <div class="post-meta">
+            <h3 class="author-name">{{ post.author_name }}</h3>
+        </div>
+    </header>
+    <div class="post-content">
+        <p>{{ post.post_body }}</p>
+    </div>
+    <footer class="post-actions">
+        <button class="action-btn like-btn reaction-list-btn" type="button" data-reaction="Like">
+            <span class="icon">&#128077;</span>
+            <span class="count">{{ post.like_count }}</span>
+        </button>
+        <button class="action-btn dislike-btn reaction-list-btn" type="button" data-reaction="DisLiKe">
+            <span class="icon">&#128078;</span>
+            <span class="count">{{ post.dislike_count }}</span>
+        </button>
+    </footer>
+    <div class="reaction-list-container hidden" data-reaction-list="{{ post.post_id }}">
+        <p class="reaction-list-content">Loading...</p>
+    </div>
+</article>
