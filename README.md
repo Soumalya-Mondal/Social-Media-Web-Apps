@@ -1,15 +1,15 @@
 # Social Media Web Apps
 
-**Generate a connected social-media dataset with Python and SQLite, and inspect its status through a Flask API.**
+**Generate a connected social-media dataset with Python and SQLite, and explore synthetic users, posts, and reactions through a Flask API.**
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/API-Flask-000000?logo=flask&logoColor=white)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![uv](https://img.shields.io/badge/Package_Manager-uv-DE5FE9?logo=uv&logoColor=white)
 
-A lightweight, configurable pipeline that creates synthetic users with demo password hashes, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and server record counts as JSON.
+A lightweight, configurable pipeline that creates synthetic users with demo password hashes, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A separate Flask application returns JSON samples of user profiles and posts, including author names, reaction counts, and the names of users who reacted.
 
-> **Current scope:** The project implements a database-generation pipeline and two read-only API endpoints: `GET /` and `GET /status`. The `templates/` directory contains a standalone sample page, stylesheet, and JavaScript file, but they are not connected to Flask. There is no integrated social-media frontend, authentication, or API for browsing or changing users, posts, and reactions.
+> **Current scope:** The project implements a database-generation pipeline and three read-only API endpoints: `GET /`, `GET /api/users`, and `GET /api/posts`. The list endpoints each return at most 100 randomly selected records; they are not paginated feeds. The `templates/` directory contains a standalone sample page, stylesheet, and JavaScript file, but they are not connected to Flask. There is no integrated social-media frontend, authentication, or API for creating, updating, or deleting records.
 
 ## Contents
 
@@ -36,7 +36,8 @@ A lightweight, configurable pipeline that creates synthetic users with demo pass
 - **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
 - **Configurable volume** — Control user, post, and reaction counts through environment variables.
 - **Local storage** — Store all records in a single SQLite database; no database server is required.
-- **Server status API** — Retrieve user, post, authorship, and reaction counts through `GET /status`.
+- **User profiles API** — Retrieve up to 100 random profiles through `GET /api/users`, without exposing user IDs, password hashes, or timestamps.
+- **Posts and reactions API** — Retrieve up to 100 random posts through `GET /api/posts`, with author names, like/dislike counts, and lists of reacting users' names.
 - **Stage-level reporting** — Receive success messages or errors identifying the script and processing step.
 
 ## Quick start
@@ -120,10 +121,11 @@ In another terminal, check the endpoints:
 
 ```bash
 curl http://127.0.0.1:5000/
-curl http://127.0.0.1:5000/status
+curl http://127.0.0.1:5000/api/users
+curl http://127.0.0.1:5000/api/posts
 ```
 
-The application listens on `0.0.0.0:5000`; use `http://127.0.0.1:5000` to access it locally. Press `Ctrl+C` to stop it. The API can start without a database; `/status` then reports that the file does not exist.
+The application listens on `0.0.0.0:5000`; use `http://127.0.0.1:5000` to access it locally. Press `Ctrl+C` to stop it. Starting the API does not generate data. The home endpoint works without a database, but the two list endpoints currently fail with HTTP `500` if the database file is missing; generate the dataset before requesting them.
 
 > [!WARNING]
 > `app.py` enables Flask's debug mode and binds to all network interfaces. Use it only for development on a trusted network, not as a production deployment.
@@ -161,12 +163,15 @@ The generated database and local `.env` file are excluded from Git through `.git
 
 ## API reference
 
-Both endpoints return JSON with `status` and `message` fields. The HTTP handlers do not expose the helpers' internal `file_name` or `step` fields. Flask also supplies the usual automatic `HEAD` and `OPTIONS` handling for these routes; no application routes for `POST`, `PUT`, `PATCH`, or `DELETE` are defined.
+All three routes use `GET`. The home response contains `status` and `message`; successful list responses contain `status` and a `users` or `posts` array. Handled helper errors return JSON with `status` and `message` and HTTP `500`. The HTTP handlers do not expose the helpers' internal `file_name` or `step` fields.
+
+Flask also supplies the usual automatic `HEAD` and `OPTIONS` handling for these routes; no application routes for `POST`, `PUT`, `PATCH`, or `DELETE` are defined. The former `/status` route is not registered and returns HTTP `404`.
 
 | Method | Path | Purpose | HTTP status |
 | --- | --- | --- | --- |
 | `GET` | `/` | Confirm that the home handler responds | `200` on success; `500` if the helper reports an error |
-| `GET` | `/status` | Check server-side database existence and count records in the four project tables | `200` on success, including a missing database; `500` on a database query error |
+| `GET` | `/api/users` | Return up to 100 randomly selected user profiles | `200` on success; `500` on a database query error or missing database |
+| `GET` | `/api/posts` | Return up to 100 randomly selected posts with authors and reactions | `200` on success; `500` on a database query error or missing database |
 
 ### Home response
 
@@ -177,29 +182,85 @@ Both endpoints return JSON with `status` and `message` fields. The HTTP handlers
 }
 ```
 
-### Server status response
+### User profiles: `GET /api/users`
 
-For the smaller quick-start dataset:
+The helper queries `user_details` using `ORDER BY RANDOM() LIMIT 100`. Each user object includes exactly these fields:
+
+| Field | JSON type | Description |
+| --- | --- | --- |
+| `user_name` | string | Generated full name |
+| `user_age` | integer | Age between 18 and 60 |
+| `user_email` | string | Generated email address |
+| `user_address` | string | Generated street address |
+| `user_city` | string | Generated city |
+| `user_country` | string | Generated country |
+
+Illustrative response; values vary on every dataset generation:
 
 ```json
 {
   "status": "SUCCESS",
-  "message": "Server Status: Users=10, Posts=100, Mappings=100, Likes=1000"
+  "users": [
+    {
+      "user_name": "Alice Morgan",
+      "user_age": 28,
+      "user_email": "alice@example.com",
+      "user_address": "123 Example Street",
+      "user_city": "Example City",
+      "user_country": "Example Country"
+    }
+  ]
 }
 ```
 
-Counts are embedded in a **message string**, not returned as separate numeric fields. `Mappings` counts rows in `post_to_user_map`; `Likes` counts **all reaction records** in `post_like_map`, including both `Like` and `DisLiKe` statuses.
+User IDs, password hashes, database row IDs, and insertion timestamps are not returned.
 
-If `database/DummySocialMedia.db` does not exist, `/status` returns HTTP `200` with:
+### Posts with reactions: `GET /api/posts`
+
+The helper samples `post_details` using `ORDER BY RANDOM() LIMIT 100`, looks up author names through `post_to_user_map` and `user_details`, and collects reaction names through `post_like_map` and `user_details`.
+
+| Field | JSON type | Description |
+| --- | --- | --- |
+| `author_name` | string | Mapped author's name, or `Unknown` if no joined author is found |
+| `post_title` | string | Generated post title |
+| `post_body` | string | Generated multi-paragraph body |
+| `like_count` | integer | Length of `liked_users_list` |
+| `dislike_count` | integer | Length of `disliked_users_list` |
+| `liked_users_list` | array of strings | User names from joined `Like` reaction records |
+| `disliked_users_list` | array of strings | User names from joined `DisLiKe` reaction records |
+
+Illustrative response with shortened title/body text:
 
 ```json
 {
   "status": "SUCCESS",
-  "message": "Database File Does Not Exist"
+  "posts": [
+    {
+      "author_name": "Alice Morgan",
+      "post_title": "An example generated post title",
+      "post_body": "An example paragraph.\n\nAnother example paragraph.",
+      "like_count": 2,
+      "dislike_count": 1,
+      "liked_users_list": ["Jordan Lee", "Jordan Lee"],
+      "disliked_users_list": ["Casey Taylor"]
+    }
+  ]
 }
 ```
 
-An existing database with missing tables returns HTTP `500`. For example, an empty database produces:
+Post IDs, author IDs, database row IDs, and timestamps are not returned. A post with no joined reactions has zero counts and empty reaction lists. Repeated user–post reaction records produce repeated names and are counted separately; these are **record counts**, not counts of distinct users. Reactions referencing nonexistent users are omitted by the join.
+
+### Sampling and empty results
+
+- Each list request returns **at most 100 records** in random order. Repeated requests can return different records or a different order.
+- There is no pagination, filtering, search, configurable limit, total-record count, or individual-user/post endpoint. Query parameters do not change the implemented queries.
+- The user and post samples are independent: the users returned by `/api/users` are not necessarily the authors or reacting users in `/api/posts`.
+- Existing tables with no records return HTTP `200` with `{"status": "SUCCESS", "users": []}` or `{"status": "SUCCESS", "posts": []}`.
+- Reaction lists are not capped at 100; the posts endpoint includes all joined reaction records for the sampled posts.
+
+### Errors and missing databases
+
+An existing database with a missing required table returns HTTP `500` with a JSON error. For example, requesting `/api/users` against an empty SQLite database produces:
 
 ```json
 {
@@ -208,7 +269,10 @@ An existing database with missing tables returns HTTP `500`. For example, an emp
 }
 ```
 
-Other database errors are returned in `message` as reported by SQLite. `/` does not check the database, and `/status` reports existence and counts rather than performing an integrity check.
+Other handled database errors are returned in `message` as reported by SQLite. `/api/users` requires `user_details`; `/api/posts` requires all four project tables. `/` does not check the database.
+
+> [!WARNING]
+> A missing database file currently follows a different error path. Both list helpers return `status: SUCCESS` with the plain-text message `Database File Does Not Exist`, but their HTTP handlers attempt to parse that message with `json.loads()`. This raises an unhandled `JSONDecodeError` and produces HTTP `500` with an HTML error/debug page rather than the JSON error format above. Run `dummydatacreate.py` successfully and start both entry points from the repository root.
 
 ## How it works
 
@@ -224,15 +288,15 @@ flowchart LR
 
 `dummydatacreate.py` orchestrates the stages in order using the five helper functions in `supportscripts/dummydatageneration/`. Each helper function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
 
-`app.py` is a separate entry point. It registers the two Flask routes and delegates to `home_route()` and `server_status(database_file_path)`. Starting the API does not run the generator, create tables, or reset the database. Both entry points resolve `database/DummySocialMedia.db` relative to the current working directory.
+`app.py` is a separate entry point. It registers three Flask routes and delegates to `home_route()`, `users_api_endpoint(database_file_path)`, and `posts_api_endpoint(database_file_path)`. The two list helpers serialize their results as JSON strings in the internal `message` field; the route handlers decode those strings and return structured `users` or `posts` arrays. Starting the API does not run the generator, create tables, or reset the database. Both entry points resolve `database/DummySocialMedia.db` relative to the current working directory.
 
 ## Python script reference
 
-The project contains **nine Python scripts**: two entry points, five generation helpers, and two API helpers.
+The project contains **10 Python scripts**: two entry points, five generation helpers, and three API helpers.
 
 | Script | Entry point or function | Responsibility |
 | --- | --- | --- |
-| `app.py` | `uv run app.py` | Construct the Flask app, register `/` and `/status`, and start the development server |
+| `app.py` | `uv run app.py` | Construct the Flask app, register `/`, `/api/users`, and `/api/posts`, and start the development server |
 | `dummydatacreate.py` | `uv run dummydatacreate.py` | Load counts, create the database directory, delete any existing database, and call the generation helpers in order |
 | `supportscripts/dummydatageneration/dbtablecreate.py` | `db_table_create(database_file_path)` | Create the four SQLite tables if they do not already exist |
 | `supportscripts/dummydatageneration/randomusergenerator.py` | `random_user_generator(database_file_path, user_count)` | Generate unique user IDs, Faker profiles, Argon2id demo password hashes, and timestamps |
@@ -240,9 +304,10 @@ The project contains **nine Python scripts**: two entry points, five generation 
 | `supportscripts/dummydatageneration/posttousermapping.py` | `post_to_user_mapping(database_file_path)` | Load all user and post IDs, choose one random author for each post, and insert authorship rows |
 | `supportscripts/dummydatageneration/postlikemap.py` | `post_like_map(database_file_path, post_like_count)` | Load all user and post IDs and insert randomly selected user–post–status combinations |
 | `supportscripts/apibackend/homeroute.py` | `home_route()` | Return the home-route success message without accessing the database |
-| `supportscripts/apibackend/serverstatus.py` | `server_status(database_file_path)` | Check database-file existence and query record counts for all four tables |
+| `supportscripts/apibackend/usersapiendpoint.py` | `users_api_endpoint(database_file_path)` | Return a JSON-string sample of up to 100 random user profiles without IDs or password hashes |
+| `supportscripts/apibackend/postsapiendpoint.py` | `posts_api_endpoint(database_file_path)` | Return a JSON-string sample of up to 100 random posts enriched with author names and reaction details |
 
-The generation helpers and `server_status()` accept the database path explicitly; `home_route()` takes no arguments. All helpers return a dictionary with `status`, `file_name`, `step`, and `message`, and do not load `.env` themselves. Running a helper file directly does not generate data or start a server—it only defines its function. Call the two entry-point scripts for the normal workflow.
+The generation helpers and both list API helpers accept the database path explicitly; `home_route()` takes no arguments. All helpers return a dictionary with `status`, `file_name`, `step`, and `message`, and do not load `.env` themselves. Running a helper file directly does not generate data or start a server—it only defines its function. Call the two entry-point scripts for the normal workflow.
 
 ## Database model
 
@@ -349,8 +414,9 @@ Social-Media-Web-Apps/
 ├── dummydatacreate.py                   # Pipeline entry point
 ├── supportscripts/
 │   ├── apibackend/
-│   │   ├── serverstatus.py              # Database existence and record counts
-│   │   └── homeroute.py                 # Home response helper
+│   │   ├── homeroute.py                 # Home response helper
+│   │   ├── usersapiendpoint.py          # Random user profile sample
+│   │   └── postsapiendpoint.py          # Random posts, authors, and reactions
 │   └── dummydatageneration/
 │       ├── dbtablecreate.py             # Database schema creation
 │       ├── randomusergenerator.py       # Synthetic users and Argon2 password hashes
@@ -377,7 +443,7 @@ Social-Media-Web-Apps/
 ## Behavior and limitations
 
 - **Fresh datasets only:** The entry point attempts to delete the database before creating a new dataset. If deletion fails, it prints an error and can continue against the old database; do not assume a clean reset after an error.
-- **No schema migrations:** `db_table_create()` uses `CREATE TABLE IF NOT EXISTS`, so it does not add `user_password_hash` to an older `user_details` table. Back up any existing data before regenerating through `dummydatacreate.py`; calling table creation alone does not upgrade an existing database. `/status` only counts rows and does not check for this column.
+- **No schema migrations:** `db_table_create()` uses `CREATE TABLE IF NOT EXISTS`, so it does not add `user_password_hash` to an older `user_details` table. Back up any existing data before regenerating through `dummydatacreate.py`; calling table creation alone does not upgrade an existing database.
 - **Random, non-reproducible data:** Generation has no configurable seed. Profiles and post content are synthetic, not real social-media data.
 - **Repeated reactions are allowed:** The same user can have multiple records, including different statuses, for the same post. The table does not represent one current reaction per user and post.
 - **Foreign keys are declared but not enabled:** The scripts do not turn on SQLite's connection-level foreign-key enforcement.
@@ -386,7 +452,10 @@ Social-Media-Web-Apps/
 - **Large counts take time:** Records are inserted one at a time. Mapping helpers load all user and post IDs into memory, and the schema has no additional indexes on the mapping columns. Start small before requesting millions of reactions.
 - **Password hashing adds cost:** Each user requires a separate Argon2 hash with a 64 MiB memory cost. Increasing `USER_COUNT` adds hashing work; the user-generation loop processes users sequentially.
 - **Generation is not atomic:** Tables and generation stages commit separately. A failed run can leave a partially populated database. Some entry-point exceptions are printed without immediately terminating, so inspect the console for `ERROR` messages as well as the exit code.
-- **Development-only API:** Debug mode is enabled, database errors are returned directly, and there is no authentication or authorization. The sample page is not integrated, and no user-facing CRUD operations are implemented.
+- **Read-only random samples:** The API exposes profiles and enriched posts, not complete or paginated datasets. It does not expose stable IDs, accept filters, or implement write operations.
+- **Potentially large post responses:** Sampling limits the number of posts, not the size of their bodies or reaction lists. Duplicate reactions are retained, so high reaction counts can produce large responses and expensive queries.
+- **Missing-database error handling:** The list routes currently attempt to decode a plain-text missing-file message as JSON, causing an unhandled HTTP `500` error. Generate the database before using them.
+- **Development-only API:** Debug mode is enabled, database errors are returned directly, and there is no authentication or authorization. Generated emails and addresses are available through `/api/users`, while `/api/posts` includes authors' and reacting users' names. Keep this API restricted to synthetic data and trusted development environments; the sample page is not integrated.
 - **Reference snippets are not application features:** `sample.txt` contains interactive Argon2 hashing and password-verification examples. Neither entry point uses it; it does not add login or verification endpoints.
 - **Script-based startup:** The Flask application is created inside `if __name__ == '__main__'`. Use `uv run app.py`; simply importing `app` or using `flask --app app run` does not construct the application.
 - **No automated test suite is included:** The repository does not currently contain tests or test-tool configuration.
@@ -399,8 +468,11 @@ Social-Media-Web-Apps/
 | A Python module cannot be imported | Run `uv sync`, then use `uv run` from the repository root so the installed dependencies are available. |
 | User generation reports `No module named 'argon2'` | Run `uv sync` to install the declared `argon2-cffi` dependency, then rerun using `uv run`. |
 | User generation reports `table user_details has no column named user_password_hash` | An older schema is being reused. Table creation alone does not migrate it; back up the data before running `dummydatacreate.py`, which replaces the database with the current schema. |
-| `/status` says `Database File Does Not Exist` | Generate the dataset first, or check that both scripts were launched from the same repository root. This response intentionally uses HTTP `200`. |
-| `/status` returns `no such table: ...` | The database exists but lacks an expected table. Review generation errors; back up any existing data before rerunning the generator. |
+| A list endpoint returns an HTML HTTP `500` page or `JSONDecodeError` | Check that `database/DummySocialMedia.db` exists and both scripts were launched from the same repository root. A missing database currently triggers a decoding error in the route handler; generate the dataset first. |
+| `/api/users` or `/api/posts` returns JSON with `no such table: ...` | The database exists but lacks a required table. Review generation errors; back up any existing data before rerunning the generator. |
+| A list endpoint returns an empty array | The required tables exist but contain no users or posts. Check configured counts and generation errors. |
+| API results change between requests or stop at 100 records | This is expected: both list helpers use `ORDER BY RANDOM() LIMIT 100`. Use SQL to inspect the complete dataset. |
+| Reaction lists repeat a name or counts exceed the number of users | Reactions are separate records, not unique user–post pairs, and names are not unique identifiers. Counts match the lengths of the returned lists. |
 | Generation fails while choosing a random ID | Check that users exist before assigning authors, and that both users and posts exist before generating reactions. |
 | Counts do not match `.env` | Check for process-level environment variables overriding `.env`, and inspect the generation output for errors. |
 | Generation reports an invalid integer or a negative count | Set all counts to valid non-negative integers; use positive user and post counts when generating authorships and reactions. The scripts do not reject negative values or reliably stop after configuration errors. |
