@@ -1,25 +1,28 @@
 # Social Media Web Apps
 
-**Generate a connected social-media dataset with Python and SQLite.**
+**Generate a connected social-media dataset with Python and SQLite, and inspect its status through a Flask API.**
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/API-Flask-000000?logo=flask&logoColor=white)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![uv](https://img.shields.io/badge/Package_Manager-uv-DE5FE9?logo=uv&logoColor=white)
 
-A lightweight, configurable pipeline that creates synthetic users, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information.
+A lightweight, configurable pipeline that creates synthetic users, posts, authorship relationships, and reactions in a local database. It provides sample data for application prototyping, SQL practice, and engagement analysis without requiring real user information. A small Flask application exposes a home response and database record counts as JSON.
 
-> **Current scope:** The runnable implementation is the database-generation pipeline. `app.py` and the modules in `supportscripts/apibackend/` are comment-only placeholders; a web interface, API, and authentication system are not implemented yet.
+> **Current scope:** The project implements a database-generation pipeline and two read-only API endpoints: `GET /` and `GET /status`. It does not yet include a frontend, authentication, or endpoints for browsing or changing users, posts, and reactions.
 
 ## Contents
 
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
+- [API reference](#api-reference)
 - [How it works](#how-it-works)
 - [Database model](#database-model)
 - [Explore the data](#explore-the-data)
 - [Project structure](#project-structure)
 - [Behavior and limitations](#behavior-and-limitations)
+- [Troubleshooting](#troubleshooting)
 - [License](#license)
 
 ## Features
@@ -30,6 +33,7 @@ A lightweight, configurable pipeline that creates synthetic users, posts, author
 - **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
 - **Configurable volume** — Control user, post, and reaction counts through environment variables.
 - **Local storage** — Store all records in a single SQLite database; no database server is required.
+- **Database status API** — Retrieve user, post, authorship, and reaction counts through `GET /status`.
 - **Stage-level reporting** — Receive success messages or errors identifying the script and processing step.
 
 ## Quick start
@@ -52,13 +56,23 @@ cd Social-Media-Web-Apps
 uv sync
 ```
 
-The project depends on `faker`, `flask`, and `python-dotenv`. The data-generation pipeline uses Faker and python-dotenv; Flask is declared as a dependency but is not yet used by the placeholder application. SQLite support is included in Python's standard library.
+`uv sync` creates the local `.venv` environment and installs dependencies from `uv.lock`.
+
+| Dependency | Minimum declared version | Purpose |
+| --- | --- | --- |
+| `faker` | `40.69.0` | Synthetic profile and post content |
+| `flask` | `3.1.3` | JSON API and development server |
+| `python-dotenv` | `1.2.4` | Load generation settings from `.env` |
+
+SQLite support is included in Python's standard library. The generators also use `zoneinfo` and require timezone data for `Asia/Kolkata`.
 
 ### 3. Configure generation
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
+
+Copy the example only if you do not already have a `.env` file; the command above preserves an existing file. On Windows, copy `.env.example` to `.env` with your file manager or shell.
 
 The supplied example requests **1,000,000 reaction records**. For a smaller first run, edit `.env` to use:
 
@@ -72,6 +86,7 @@ POST_LIKE_COUNT=1000
 
 > [!WARNING]
 > Each run deletes the existing `database/DummySocialMedia.db` before generating a new dataset. Back up any data you want to keep before running the script.
+> Stop the API and close other database connections before regenerating data.
 
 Run from the repository root:
 
@@ -79,17 +94,42 @@ Run from the repository root:
 uv run dummydatacreate.py
 ```
 
-The pipeline prints progress messages and writes the generated data to:
+The pipeline prints stage-level success or error messages and writes the generated data to:
 
 ```text
 database/DummySocialMedia.db
 ```
 
-To override the pinned Python version, use the same supported interpreter for both commands. For example:
+With the smaller configuration above, a successful run creates **10 users, 100 posts, 100 authorship mappings, and 1,000 reaction records**.
+
+### 5. Start the API
+
+Run from the repository root:
+
+```bash
+uv run app.py
+```
+
+In another terminal, check the endpoints:
+
+```bash
+curl http://127.0.0.1:5000/
+curl http://127.0.0.1:5000/status
+```
+
+The application listens on `0.0.0.0:5000`; use `http://127.0.0.1:5000` to access it locally. Press `Ctrl+C` to stop it. The API can start without a database; `/status` then reports that the file does not exist.
+
+> [!WARNING]
+> `app.py` enables Flask's debug mode and binds to all network interfaces. Use it only for development on a trusted network, not as a production deployment.
+
+### Use a different Python version
+
+To override the pinned Python version, use the same supported interpreter for synchronization and execution. For example:
 
 ```bash
 uv sync --python 3.11
 uv run --python 3.11 dummydatacreate.py
+uv run --python 3.11 app.py
 ```
 
 ## Configuration
@@ -102,9 +142,62 @@ uv run --python 3.11 dummydatacreate.py
 | `POST_COUNT` | Number of posts | `1000` | `100` |
 | `POST_LIKE_COUNT` | Number of reaction records, across both statuses | `1000000` | `100000` |
 
-Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts.
+Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts. Creating posts without any users, or requesting reactions without both users and posts, fails when choosing a random ID from an empty list.
+
+These settings control generation only; they do not change the API host, port, or debug mode, which are fixed in `app.py`. There is no command-line count option or configurable database path.
 
 The generated database and local `.env` file are excluded from Git through `.gitignore`.
+
+## API reference
+
+Both endpoints return JSON with `status` and `message` fields. The HTTP handlers do not expose the helpers' internal `file_name` or `step` fields.
+
+| Method | Path | Purpose | HTTP status |
+| --- | --- | --- | --- |
+| `GET` | `/` | Confirm that the home handler responds | `200` on success; `500` if the helper reports an error |
+| `GET` | `/status` | Check database existence and count records in the four project tables | `200` on success, including a missing database; `500` on a database query error |
+
+### Home response
+
+```json
+{
+  "status": "SUCCESS",
+  "message": "Home Route Executed Successfully"
+}
+```
+
+### Database status response
+
+For the smaller quick-start dataset:
+
+```json
+{
+  "status": "SUCCESS",
+  "message": "Database Status: Users=10, Posts=100, Mappings=100, Likes=1000"
+}
+```
+
+Counts are embedded in a **message string**, not returned as separate numeric fields. `Mappings` counts rows in `post_to_user_map`; `Likes` counts **all reaction records** in `post_like_map`, including both `Like` and `DisLiKe` statuses.
+
+If `database/DummySocialMedia.db` does not exist, `/status` returns HTTP `200` with:
+
+```json
+{
+  "status": "SUCCESS",
+  "message": "Database File Does Not Exist"
+}
+```
+
+An existing database with missing tables returns HTTP `500`. For example, an empty database produces:
+
+```json
+{
+  "status": "ERROR",
+  "message": "no such table: user_details"
+}
+```
+
+Other database errors are returned in `message` as reported by SQLite. `/` does not check the database, and `/status` reports existence and counts rather than performing an integrity check.
 
 ## How it works
 
@@ -119,6 +212,8 @@ flowchart LR
 ```
 
 `dummydatacreate.py` orchestrates the stages in order using the five helper functions in `supportscripts/dummydatageneration/`. Each helper function returns a dictionary containing `status`, `file_name`, `step`, and `message`. When a function returns an `ERROR` status, the entry point reports the failure and exits with code `1`.
+
+`app.py` is a separate entry point. It registers the two Flask routes and delegates to `home_route()` and `db_status(database_file_path)`. Starting the API does not run the generator, create tables, or reset the database. Both entry points resolve `database/DummySocialMedia.db` relative to the current working directory.
 
 ## Database model
 
@@ -195,12 +290,12 @@ These totals count reaction **records**, not distinct users; the generator permi
 
 ```text
 Social-Media-Web-Apps/
-├── app.py                               # Application entry point placeholder
+├── app.py                               # Flask API entry point
 ├── dummydatacreate.py                   # Pipeline entry point
 ├── supportscripts/
 │   ├── apibackend/
-│   │   ├── dbstatus.py                  # Database status placeholder
-│   │   └── homeroute.py                 # Home route placeholder
+│   │   ├── dbstatus.py                  # Database existence and record counts
+│   │   └── homeroute.py                 # Home response helper
 │   └── dummydatageneration/
 │       ├── dbtablecreate.py             # Database schema creation
 │       ├── randomusergenerator.py       # Synthetic user generation
@@ -210,6 +305,8 @@ Social-Media-Web-Apps/
 ├── database/
 │   └── DummySocialMedia.db              # Generated at runtime; Git-ignored
 ├── .env.example                         # Sample generation settings
+├── .env                                 # Local settings; user-created, Git-ignored
+├── .gitignore                           # Excludes local data, environments, caches
 ├── .python-version                      # Pinned Python interpreter
 ├── pyproject.toml                       # Project metadata and dependencies
 ├── uv.lock                              # Dependency lockfile
@@ -225,7 +322,24 @@ Social-Media-Web-Apps/
 - **Foreign keys are declared but not enabled:** The scripts do not turn on SQLite's connection-level foreign-key enforcement.
 - **Authorship uniqueness is not enforced by the schema:** The pipeline creates one mapping per post on a fresh run, but rerunning the mapping function independently can add duplicates.
 - **Run from the repository root:** The database location is resolved from the current working directory.
-- **No runnable web application yet:** `app.py`, `supportscripts/apibackend/dbstatus.py`, and `supportscripts/apibackend/homeroute.py` contain only comments. There are no implemented HTTP routes, frontend components, authentication flows, or user-facing CRUD operations.
+- **Large counts take time:** Records are inserted one at a time. Mapping helpers load all user and post IDs into memory, and the schema has no additional indexes on the mapping columns. Start small before requesting millions of reactions.
+- **Generation is not atomic:** Tables and generation stages commit separately. A failed run can leave a partially populated database. Some entry-point exceptions are printed without immediately terminating, so inspect the console for `ERROR` messages as well as the exit code.
+- **Development-only API:** Debug mode is enabled, database errors are returned directly, and there is no authentication or authorization. No frontend or user-facing CRUD operations are implemented.
+- **Script-based startup:** The Flask application is created inside `if __name__ == '__main__'`. Use `uv run app.py`; simply importing `app` or using `flask --app app run` does not construct the application.
+- **No automated test suite is included:** The repository does not currently contain tests or test-tool configuration.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| `uv` cannot locate the pinned Python interpreter | Select an available Python version satisfying `>=3.11` with `--python` for both synchronization and execution. |
+| A Python module cannot be imported | Run `uv sync`, then use `uv run` from the repository root so the installed dependencies are available. |
+| `/status` says `Database File Does Not Exist` | Generate the dataset first, or check that both scripts were launched from the same repository root. This response intentionally uses HTTP `200`. |
+| `/status` returns `no such table: ...` | The database exists but lacks an expected table. Review generation errors; back up any existing data before rerunning the generator. |
+| Generation fails while choosing a random ID | Check that users exist before assigning authors, and that both users and posts exist before generating reactions. |
+| Counts do not match `.env` | Check for process-level environment variables overriding `.env`, and inspect the generation output for errors. |
+| `No time zone found with key Asia/Kolkata` | Ensure IANA timezone data is available to Python's `zoneinfo`, through the system timezone database or the `tzdata` package in the running environment. |
+| Port `5000` is already in use | Stop the process already using the port before starting `app.py`; the script's port is not configurable through `.env`. |
 
 ## License
 
