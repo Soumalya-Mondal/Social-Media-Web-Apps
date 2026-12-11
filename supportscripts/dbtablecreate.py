@@ -69,5 +69,23 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '5', 'message' : str(error)}
 
-    # Return Success:S6
-    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '6', 'message' : 'Table Created Successfully'}
+    # Create "post_like_map" Table:S6
+    try:
+        post_like_map_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        post_like_map_table_create_db_connection.execute('''
+            CREATE TABLE IF NOT EXISTS post_like_map (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id TEXT NOT NULL CHECK (length(post_id) = 8),
+                user_id TEXT NOT NULL CHECK (length(user_id) = 8),
+                like_status TEXT NOT NULL CHECK (like_status IN ('Like', 'DisLiKe', 'Unknown')) DEFAULT 'Unknown',
+                FOREIGN KEY (post_id) REFERENCES post_details(post_id),
+                FOREIGN KEY (user_id) REFERENCES user_details(user_id)
+            )
+        ''')
+        post_like_map_table_create_db_connection.commit()
+        post_like_map_table_create_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '6', 'message' : str(error)}
+
+    # Return Success:S7
+    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '7', 'message' : 'Table Created Successfully'}

@@ -1,0 +1,59 @@
+# Define "post_like_map" Function
+def post_like_map(database_file_path: str, post_like_count: int) -> dict[str, str]:
+    # Importing Python Modules:S1
+    try:
+        from pathlib import Path
+        import sqlite3
+        import secrets
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '1', 'message' : str(error)}
+
+    # Creating Database File Path Object:S2
+    try:
+        database_file_path_object = Path(database_file_path)
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '2', 'message' : str(error)}
+
+    # Fetching All Post IDs From "post_details" Table:S3
+    try:
+        fetch_post_id_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_post_id_db_cursor = fetch_post_id_db_connection.cursor()
+        fetch_post_id_db_cursor.execute('SELECT post_id FROM post_details')
+        post_id_list = [post_id_row[0] for post_id_row in fetch_post_id_db_cursor.fetchall()]
+        fetch_post_id_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '3', 'message' : str(error)}
+
+    # Fetching All User IDs From "user_details" Table:S4
+    try:
+        fetch_user_id_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_user_id_db_cursor = fetch_user_id_db_connection.cursor()
+        fetch_user_id_db_cursor.execute('SELECT user_id FROM user_details')
+        user_id_list = [user_id_row[0] for user_id_row in fetch_user_id_db_cursor.fetchall()]
+        fetch_user_id_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '4', 'message' : str(error)}
+
+    # Generating And Inserting Random Post Like Data Into "post_like_map" Table:S5
+    try:
+        post_like_map_insert_db_connection = sqlite3.connect(database_file_path_object)
+        post_like_map_insert_db_cursor = post_like_map_insert_db_connection.cursor()
+        for _ in range(post_like_count):
+            post_like_map_insert_db_cursor.execute('''
+                INSERT INTO post_like_map (
+                    post_id,
+                    user_id,
+                    like_status
+                ) VALUES (?, ?, ?)
+            ''', (
+                secrets.choice(post_id_list),
+                secrets.choice(user_id_list),
+                secrets.choice(['Like', 'DisLiKe', 'Unknown'])
+            ))
+        post_like_map_insert_db_connection.commit()
+        post_like_map_insert_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '5', 'message' : str(error)}
+
+    # Return Success:S6
+    return {'status' : 'SUCCESS', 'file_name' : 'Post-Like-Map', 'step' : '6', 'message' : f'{post_like_count} Post Like(s) Generated And Inserted Successfully'}

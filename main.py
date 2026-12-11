@@ -12,8 +12,9 @@ if __name__ == '__main__':
     # Loading Environment Variables From ".env" File:S2
     try:
         load_dotenv()
-        USER_COUNT = int(os.getenv('USER_COUNT', '1000'))
-        POST_COUNT = int(os.getenv('POST_COUNT', '1000'))
+        USER_COUNT = int(os.getenv('USER_COUNT', '10'))
+        POST_COUNT = int(os.getenv('POST_COUNT', '100'))
+        POST_LIKE_COUNT = int(os.getenv('POST_LIKE_COUNT', '100000'))
     except Exception as error:
         print(f'ERROR - [Main:S2] - {str(error)}')
 
@@ -24,6 +25,7 @@ if __name__ == '__main__':
         from supportscripts.randomusergenerator import random_user_generator
         from supportscripts.randompostgenerator import random_post_generator
         from supportscripts.posttousermapping import post_to_user_mapping
+        from supportscripts.postlikemap import post_like_map
     except Exception as error:
         print(f'ERROR - [Main:S3] - {str(error)}')
 
@@ -57,7 +59,7 @@ if __name__ == '__main__':
 
     # Calling "random_user_generator" Function:S7
     try:
-        random_user_generator_backend_response = random_user_generator(database_file_path = str(database_file_path), user_count = USER_COUNT)
+        random_user_generator_backend_response = random_user_generator(database_file_path = str(database_file_path), user_count = int(USER_COUNT))
         if random_user_generator_backend_response['status'] == 'ERROR':
             print(f"ERROR - [{random_user_generator_backend_response['file_name']}:{random_user_generator_backend_response['step']}] - {random_user_generator_backend_response['message']}")
             sys.exit(1)
@@ -68,7 +70,7 @@ if __name__ == '__main__':
 
     # Calling "random_post_generator" Function:S8
     try:
-        random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = POST_COUNT)
+        random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
         if random_post_generator_backend_response['status'] == 'ERROR':
             print(f"ERROR - [{random_post_generator_backend_response['file_name']}:{random_post_generator_backend_response['step']}] - {random_post_generator_backend_response['message']}")
             sys.exit(1)
@@ -87,3 +89,14 @@ if __name__ == '__main__':
             print(f"SUCCESS - {post_to_user_mapping_backend_response['message']}")
     except Exception as error:
         print(f'ERROR - [Main:S9] - {str(error)}')
+
+    # Calling "post_like_map" Function:S10
+    try:
+        post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path), post_like_count = int(POST_LIKE_COUNT))
+        if post_like_map_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{post_like_map_backend_response['file_name']}:{post_like_map_backend_response['step']}] - {post_like_map_backend_response['message']}")
+            sys.exit(1)
+        elif post_like_map_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {post_like_map_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Main:S10] - {str(error)}')
