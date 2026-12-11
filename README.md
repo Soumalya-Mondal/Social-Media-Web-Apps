@@ -28,7 +28,7 @@ A lightweight, configurable pipeline that creates synthetic users with demo pass
 ## Features
 
 - **Synthetic user profiles** — Generate names, ages, email addresses, and address details with Faker.
-- **Demo password hashes** — Store a separately salted Argon2id hash of the fixed demo password `1234` for each generated user; this does not implement authentication.
+- **Demo password hashes** — Store a separately salted Argon2id hash of each user's own generated `user_id` as their demo password; this does not implement authentication.
 - **Generated post content** — Create titles and multi-paragraph bodies with unique post IDs.
 - **Random authorship** — Assign each generated post to a randomly selected user.
 - **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
@@ -146,7 +146,7 @@ uv run --python 3.11 app.py
 
 Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts. Creating posts without any users, or requesting reactions without both users and posts, fails when choosing a random ID from an empty list.
 
-These settings control generation counts only; they do not change the API host, port, or debug mode, which are fixed in `app.py`. The demo password and Argon2 parameters are also fixed in `randomusergenerator.py`; see [Demo password hashes](#demo-password-hashes). There is no command-line count option or configurable database path.
+These settings control generation counts only; they do not change the API host, port, or debug mode, which are fixed in `app.py`. The demo password source and Argon2 parameters are fixed in `randomusergenerator.py`; see [Demo password hashes](#demo-password-hashes). There is no command-line count option or configurable database path.
 
 The generated database and local `.env` file are excluded from Git through `.gitignore`.
 
@@ -242,7 +242,7 @@ The schema requires unique user and post IDs, checks that IDs are eight characte
 
 ### Demo password hashes
 
-`random_user_generator()` creates an `argon2.PasswordHasher` and calls `password_hasher.hash('1234')` for every user. Only the resulting encoded hash is stored in `user_password_hash`; there is no plaintext password column. The hasher uses Argon2id by default and generates a fresh random salt for each hash, so users with the same demo password receive different hashes.
+`random_user_generator()` creates an `argon2.PasswordHasher` and calls `password_hasher.hash(generated_user_id)` for every user, using each user's unique eight-character `user_id` as the demo password. Only the resulting encoded hash is stored in `user_password_hash`; there is no plaintext password column. The hasher uses Argon2id by default and generates a fresh random salt for each hash, so users with different demo passwords receive different hashes.
 
 The generator explicitly sets these parameters:
 
@@ -255,7 +255,7 @@ The generator explicitly sets these parameters:
 | `salt_len` | `16` | Salt length in bytes |
 
 > [!WARNING]
-> `1234` is a hard-coded, shared password for synthetic data only, not a secure credential policy. The project has no login, password-verification, registration, or password-management endpoints. Do not use these generated credentials for real accounts.
+> The demo password is derived from each user's generated `user_id` for synthetic data only, not a secure credential policy. The plaintext password is never stored, but knowing the `user_id` lets you reconstruct the input that was hashed. The project has no login, password-verification, registration, or password-management endpoints. Do not use these generated credentials for real accounts.
 
 ## Explore the data
 
