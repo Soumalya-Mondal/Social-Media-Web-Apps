@@ -14,7 +14,6 @@ if __name__ == '__main__':
         load_dotenv()
         USER_COUNT = int(os.getenv('USER_COUNT', '10'))
         POST_COUNT = int(os.getenv('POST_COUNT', '100'))
-        POST_LIKE_COUNT = int(os.getenv('POST_LIKE_COUNT', '100000'))
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S2] - {str(error)}')
 
@@ -92,7 +91,7 @@ if __name__ == '__main__':
 
     # Calling "post_like_map" Function:S10
     try:
-        post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path), post_like_count = int(POST_LIKE_COUNT))
+        post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path))
         if post_like_map_backend_response['status'] == 'ERROR':
             print(f"ERROR - [{post_like_map_backend_response['file_name']}:{post_like_map_backend_response['step']}] - {post_like_map_backend_response['message']}")
             sys.exit(1)

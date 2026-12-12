@@ -33,8 +33,8 @@ A configurable pipeline creates synthetic users with demo password hashes, posts
 - **Demo password hashes** — Store a separately salted Argon2id hash of each user's own generated `user_id` as their demo password; this does not implement authentication.
 - **Generated post content** — Create titles and multi-paragraph bodies with unique post IDs.
 - **Random authorship** — Assign each generated post to a randomly selected user.
-- **Simulated reactions** — Populate user–post interactions with `Like` or `DisLiKe` statuses.
-- **Configurable volume** — Control user, post, and reaction counts through environment variables.
+- **Unique simulated reactions** — Create one reaction for every user–post pair, randomly choosing `Like` or `DisLiKe` for each pair.
+- **Configurable volume** — Set user and post counts through environment variables; the reaction count is derived automatically as users × posts.
 - **Local storage** — Store all records in a single SQLite database; no database server is required.
 - **Integrated browser feed** — Browse author names, post bodies, and reaction counts at `/`, using Flask/Jinja templates, CSS, and vanilla JavaScript.
 - **Ordered pagination** — Load 50 posts at a time in database insertion order, with previous/next controls and the current page number.
@@ -83,12 +83,11 @@ cp -n .env.example .env
 
 Copy the example only if you do not already have a `.env` file; the command above preserves an existing file. On Windows, copy `.env.example` to `.env` with your file manager or shell.
 
-The supplied example requests **1,000,000 reaction records**. For a smaller first run, edit `.env` to use:
+The supplied example creates **10 users, 1,000 posts, 1,000 authorship mappings, and 10,000 unique reaction records**. For a smaller first run, edit `.env` to use:
 
 ```dotenv
 USER_COUNT=10
 POST_COUNT=100
-POST_LIKE_COUNT=1000
 ```
 
 ### 4. Run the pipeline
@@ -109,7 +108,7 @@ The pipeline creates the `database/` directory if needed, prints stage-level suc
 database/DummySocialMedia.db
 ```
 
-With the smaller configuration above, a successful run creates **10 users, 100 posts, 100 authorship mappings, and 1,000 reaction records**.
+With the smaller configuration above, a successful run creates **10 users, 100 posts, 100 authorship mappings, and 1,000 unique reaction records**. Every post has exactly 10 reactions in total, split randomly between likes and dislikes.
 
 Check the output for errors before starting the API. A helper-reported failure exits with code `1`, but some exceptions caught by the entry point only print an error and allow later stages to run; the exit code alone is not a reliable success check.
 
@@ -155,13 +154,20 @@ uv run --python 3.11 app.py
 | --- | --- | ---: | ---: |
 | `USER_COUNT` | Number of user profiles | `10` | `10` |
 | `POST_COUNT` | Number of posts | `1000` | `100` |
-| `POST_LIKE_COUNT` | Number of reaction records, across both statuses | `1000000` | `100000` |
 
-Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero and `POST_LIKE_COUNT` non-negative. Counts are not explicitly validated by the scripts:
+`POST_LIKE_COUNT` is no longer read by the pipeline; remove it from older `.env` files to avoid confusion. `post_like_map()` takes only the database path and calculates the maximum number of unique user–post combinations from the actual table contents: `number of users × number of posts`. On a successful fresh run with positive counts, this equals `USER_COUNT × POST_COUNT`.
+
+| Configuration | Users | Posts | Authorship mappings | Reactions |
+| --- | ---: | ---: | ---: | ---: |
+| Supplied `.env.example` | 10 | 1,000 | 1,000 | 10,000 |
+| Smaller quick-start example / unset-variable fallbacks | 10 | 100 | 100 | 1,000 |
+
+There is no separate reaction-count or reaction-density setting: every user reacts to every post. Use integer values. For a complete dataset with posts and reactions, keep `USER_COUNT` and `POST_COUNT` greater than zero. Counts are not explicitly validated by the scripts:
 
 - Zero or negative counts skip that generator's insertion loop; negative counts are not rejected and may still appear in its success message.
 - With posts but no users, authorship assignment fails when choosing a random user ID.
-- A positive reaction count requires both users and posts; otherwise reaction generation fails when choosing a random ID from an empty list.
+- With no posts, authorship mapping inserts no rows and reaction generation succeeds with zero reactions, even if users exist.
+- When either table is empty, calling `post_like_map()` directly succeeds with zero reactions; its insertion loop does not run. In the full pipeline, posts without users fail at the earlier authorship stage.
 - Non-integer values cause a configuration error, but the entry point can continue into later stages, including database deletion, and finish with exit code `0` despite errors. Validate `.env` before running and back up existing data first.
 
 These settings control generation counts only; they do not change the server host, port, debug mode, or 50-post page size, which are fixed in `app.py`. The demo password source and Argon2 parameters are fixed in `randomusergenerator.py`; see [Demo password hashes](#demo-password-hashes). There is no command-line count option or configurable database path.
@@ -249,14 +255,14 @@ Illustrative response with shortened title/body text:
       "post_body": "An example paragraph.\n\nAnother example paragraph.",
       "like_count": 2,
       "dislike_count": 1,
-      "liked_users_list": ["Jordan Lee", "Jordan Lee"],
+      "liked_users_list": ["Jordan Lee", "Riley Chen"],
       "disliked_users_list": ["Casey Taylor"]
     }
   ]
 }
 ```
 
-Post IDs, author IDs, database row IDs, and timestamps are not returned. A post with no joined reactions has zero counts and empty reaction lists. Repeated user–post reaction records produce repeated names and are counted separately; these are **record counts**, not counts of distinct users. Reactions referencing nonexistent users are omitted by the join.
+Post IDs, author IDs, database row IDs, and timestamps are not returned. A post with no joined reactions has zero counts and empty reaction lists. Counts are the lengths of the returned name lists. The current schema allows only one reaction per user–post pair, so each user contributes to only one of the two lists for a post. Different users can share a display name; repeated names alone do not imply duplicate reaction records. Reactions referencing nonexistent users are omitted by the join.
 
 ### Paginated post cards: `GET /api/posts_page`
 
@@ -308,11 +314,11 @@ curl http://127.0.0.1:5000/api/reactions/AB12CD34/DisLiKe
 ```json
 {
   "status": "SUCCESS",
-  "users": ["Jordan Lee", "Jordan Lee", "Casey Taylor"]
+  "users": ["Jordan Lee", "Riley Chen", "Casey Taylor"]
 }
 ```
 
-Duplicate records produce duplicate names. No matching records, including an unknown post ID with a valid status, return HTTP `200` with an empty `users` array. With an existing database, an unsupported status returns HTTP `500` with:
+The current schema prevents duplicate user–post pairs, but different users may have the same name. The endpoint returns names, not user IDs. No matching records, including an unknown post ID with a valid status, return HTTP `200` with an empty `users` array. With an existing database, an unsupported status returns HTTP `500` with:
 
 ```json
 {
@@ -385,11 +391,11 @@ The project contains **11 Python scripts**: two entry points, five generation he
 | --- | --- | --- |
 | `app.py` | `uv run app.py` | Construct the Flask app, register the home, static, and four API routes, and start the development server |
 | `dummydatacreate.py` | `uv run dummydatacreate.py` | Load counts, create the database directory, delete any existing database, and call the generation helpers in order |
-| `supportscripts/dummydatageneration/dbtablecreate.py` | `db_table_create(database_file_path)` | Create the four SQLite tables if they do not already exist |
+| `supportscripts/dummydatageneration/dbtablecreate.py` | `db_table_create(database_file_path)` | Create the four SQLite tables, including the unique user–post reaction constraint, if they do not already exist |
 | `supportscripts/dummydatageneration/randomusergenerator.py` | `random_user_generator(database_file_path, user_count)` | Generate unique user IDs, Faker profiles, Argon2id demo password hashes, and timestamps |
 | `supportscripts/dummydatageneration/randompostgenerator.py` | `random_post_generator(database_file_path, post_count)` | Generate unique post IDs, titles, bodies, and timestamps |
 | `supportscripts/dummydatageneration/posttousermapping.py` | `post_to_user_mapping(database_file_path)` | Load all user and post IDs, choose one random author for each post, and insert authorship rows |
-| `supportscripts/dummydatageneration/postlikemap.py` | `post_like_map(database_file_path, post_like_count)` | Load all user and post IDs and insert randomly selected user–post–status combinations |
+| `supportscripts/dummydatageneration/postlikemap.py` | `post_like_map(database_file_path)` | Load all user and post IDs and generate one randomly chosen reaction status for every unique user–post pair |
 | `supportscripts/apibackend/usersapiendpoint.py` | `users_api_endpoint(database_file_path)` | Return a JSON-string sample of up to 100 random user profiles without IDs or password hashes |
 | `supportscripts/apibackend/postsapiendpoint.py` | `posts_api_endpoint(database_file_path)` | Return a JSON-string sample of up to 100 random posts enriched with author names and reaction details |
 | `supportscripts/apibackend/reactionsapiendpoint.py` | `reactions_api_endpoint(database_file_path, post_id, reaction_status)` | Validate the status and return a JSON-string list of matching users' names |
@@ -404,11 +410,11 @@ All helpers accept the database path explicitly and return a dictionary with `st
 | `user_details` | User profiles and demo password hashes | `user_id`, `user_name`, `user_age`, `user_email`, `user_password_hash`, `user_address`, `user_city`, `user_country`, `row_inserted_at` |
 | `post_details` | Post content | `post_id`, `post_title`, `post_body`, `post_inserted_at` |
 | `post_to_user_map` | Post authorship | `post_id`, `user_id`, `row_inserted_at` |
-| `post_like_map` | User reactions to posts | `post_id`, `user_id`, `like_status` |
+| `post_like_map` | One reaction per unique user–post pair | `post_id`, `user_id`, `like_status`; `UNIQUE (post_id, user_id)` |
 
 Every table also has an auto-incrementing integer `id` primary key. All listed fields are `NOT NULL`; `user_age` is an `INTEGER`, and the remaining fields are `TEXT`. The three address fields default to `'Unknown'` in the schema, although the generator supplies Faker values for them.
 
-The schema requires unique user and post IDs, checks that IDs are eight characters long, constrains user ages to 18–60, checks that email values contain `@`, and restricts reaction statuses to `Like` or `DisLiKe`. `user_password_hash` is a required `TEXT NOT NULL` field; the schema does not validate the hash format or require unique email addresses.
+The schema requires unique user and post IDs, checks that IDs are eight characters long, constrains user ages to 18–60, checks that email values contain `@`, and restricts reaction statuses to `Like` or `DisLiKe`. `post_like_map` also enforces `UNIQUE (post_id, user_id)`: the same user cannot have multiple reactions, even with different statuses, for the same post. `user_password_hash` is a required `TEXT NOT NULL` field; the schema does not validate the hash format or require unique email addresses.
 
 ### Relationships and generated values
 
@@ -419,7 +425,18 @@ The schema requires unique user and post IDs, checks that IDs are eight characte
 - During a fresh pipeline run, every post receives one author; a user may author multiple posts.
 - Both mapping tables declare foreign keys to `user_details` and `post_details`.
 - Reaction status values are exactly `Like` and `DisLiKe`.
+- Every user–post combination receives exactly one reaction during a successful fresh run. Each post's like and dislike counts add up to the number of generated users; each user has one reaction for every generated post.
 - User, post, and authorship timestamps use ISO 8601 formatting with the **Asia/Kolkata** timezone. Reaction records do not have timestamps.
+
+### Reaction generation
+
+`post_like_map(database_file_path)` reads all post and user IDs, sets its target to the product of their counts, and repeatedly selects a random post and user with `secrets.choice()`. An in-memory set tracks pairs already selected during that call. Repeated selections are skipped; each new pair is inserted with a randomly chosen `Like` or `DisLiKe` status until every combination is covered.
+
+- The result is **complete user–post coverage**, not a sparse sample of interactions. Like/dislike totals are random, not guaranteed to be balanced.
+- The in-memory set prevents repeated pairs within a call, and the SQLite unique constraint independently rejects duplicate pairs in the current schema.
+- The helper does not load existing reaction pairs into that set and does not update or skip conflicting database rows. Calling it again on an already populated current-schema database fails with a unique-constraint error; use the normal fresh-dataset pipeline after backing up any data you want to retain.
+- If either users or posts are absent, the target is zero and the helper succeeds without selecting any IDs.
+- Memory use grows with the number of pairs. As the set fills, more random selections hit existing pairs, so generation can slow down noticeably near completion. Increasing both counts multiplies the work and database size.
 
 ### Demo password hashes
 
@@ -486,7 +503,7 @@ ORDER BY like_count DESC
 LIMIT 10;
 ```
 
-These totals count reaction **records**, not distinct users; the generator permits repeated user–post pairs.
+These totals count reaction **records**. With the current unique-pair schema, each row represents a distinct reacting user for that post. On a successful fresh run, `like_count + dislike_count` equals `USER_COUNT` for every post. Older databases without the constraint can contain duplicate pairs; these queries do not deduplicate them.
 
 ## Browser feed
 
@@ -522,7 +539,7 @@ Social-Media-Web-Apps/
 │   │   ├── randomusergenerator.py       # Synthetic users and Argon2 password hashes
 │   │   ├── randompostgenerator.py       # Synthetic post generation
 │   │   ├── posttousermapping.py         # Random author assignment
-│   │   └── postlikemap.py               # Random reaction generation
+│   │   └── postlikemap.py               # Complete unique user–post reactions
 │   └── pagebuilder.py                   # Ordered posts and aggregated reaction counts
 ├── templates/
 │   ├── index.html                       # DummySocial feed shell
@@ -547,19 +564,20 @@ Social-Media-Web-Apps/
 ## Behavior and limitations
 
 - **Fresh datasets only:** The entry point attempts to delete the database before creating a new dataset. If deletion fails, it prints an error and can continue against the old database; do not assume a clean reset after an error.
-- **No schema migrations:** `db_table_create()` uses `CREATE TABLE IF NOT EXISTS`, so it does not add `user_password_hash` to an older `user_details` table. Back up any existing data before regenerating through `dummydatacreate.py`; calling table creation alone does not upgrade an existing database.
+- **No schema migrations:** `db_table_create()` uses `CREATE TABLE IF NOT EXISTS`, so it does not add `user_password_hash` to an older `user_details` table or the unique-pair constraint to an older `post_like_map` table. Back up any existing data before regenerating through `dummydatacreate.py`; calling table creation alone does not upgrade an existing database.
 - **Random, non-reproducible data:** Generation has no configurable seed. Profiles and post content are synthetic, not real social-media data.
-- **Repeated reactions are allowed:** The same user can have multiple records, including different statuses, for the same post. The table does not represent one current reaction per user and post.
+- **One reaction per user–post pair:** The current schema rejects duplicate pairs, and a fresh successful pipeline fills every possible pair with one randomly chosen status. This is complete synthetic coverage, not a realistic sparse engagement model. Older databases without the constraint may still contain duplicates; API helpers do not deduplicate those legacy records.
+- **Reaction generation is not append-safe:** The helper tracks pairs from its current call only. Running it independently against existing reactions can fail with `UNIQUE constraint failed: post_like_map.post_id, post_like_map.user_id`; it does not perform an upsert or replace statuses.
 - **Foreign keys are declared but not enabled:** The scripts do not turn on SQLite's connection-level foreign-key enforcement.
 - **Authorship uniqueness is not enforced by the schema:** The pipeline creates one mapping per post on a fresh run, but rerunning the mapping function independently can add duplicates.
 - **Run from the repository root:** The database location is resolved from the current working directory.
-- **Large counts take time:** Records are inserted one at a time. Mapping helpers load all user and post IDs into memory, and the schema has no additional indexes on the mapping columns. Start small before requesting millions of reactions.
+- **Large counts take time and memory:** Records are inserted one at a time. Mapping helpers load all user and post IDs into memory; reaction generation also stores up to users × posts pairs in a set and retries repeated random selections. The reaction unique constraint creates a composite index, but there are no separately declared query-tuning indexes. Start small before generating millions of pairs.
 - **Password hashing adds cost:** Each user requires a separate Argon2 hash with a 64 MiB memory cost. Increasing `USER_COUNT` adds hashing work; the user-generation loop processes users sequentially.
 - **Generation is not atomic:** Tables and generation stages commit separately. A failed run can leave a partially populated database. Some entry-point exceptions are printed without immediately terminating, so inspect the console for `ERROR` messages as well as the exit code.
 - **Different retrieval modes:** `/api/users` and `/api/posts` return random samples capped at 100 records. `/api/posts_page` traverses posts in insertion order, 50 per page, and embeds post IDs in HTML. There is no paginated user listing, filtering/search, or write API.
 - **Read-only reaction controls:** The buttons display existing names, not votes. Reaction status matching is case-sensitive; invalid statuses and non-positive page numbers currently return HTTP `500` rather than client-error statuses.
 - **Counts and names use different queries:** Feed counts aggregate all matching `post_like_map` records, while `/api/posts` counts and `/api/reactions` names require a joined user. Orphaned reactions can therefore cause counts and name-list lengths to differ in a manually modified database; a fresh successful pipeline uses existing IDs.
-- **Potentially large post responses:** Sampling limits the number of posts, not the size of their bodies or reaction lists. Duplicate reactions are retained, so high reaction counts can produce large responses and expensive queries.
+- **Potentially large post responses:** Sampling limits the number of posts, not the size of their bodies or reaction lists. Every sampled post has one reaction per generated user in a fresh dataset, so increasing `USER_COUNT` can produce large responses and expensive queries.
 - **Missing-database error handling:** The sample/reaction routes decode a plain-text missing-file message as JSON, causing an unhandled HTTP `500` error. The pagination count query can create an empty SQLite file and then fail if the directory exists. Generate the database before loading the feed.
 - **JavaScript-dependent feed:** `/` renders only the shell; posts and pagination require successful JavaScript/API requests. Generated titles are omitted from the cards, and body paragraph breaks are collapsed by normal HTML rendering.
 - **Development-only application:** Debug mode and the reloader are enabled, database errors are returned directly, and there is no authentication or authorization. Generated emails and addresses are available through `/api/users`; the feed and post/reaction endpoints expose author and reacting-user names. Keep the application restricted to synthetic data and trusted development environments.
@@ -575,14 +593,18 @@ Social-Media-Web-Apps/
 | A Python module cannot be imported | Run `uv sync`, then use `uv run` from the repository root so the installed dependencies are available. |
 | User generation reports `No module named 'argon2'` | Run `uv sync` to install the declared `argon2-cffi` dependency, then rerun using `uv run`. |
 | User generation reports `table user_details has no column named user_password_hash` | An older schema is being reused. Table creation alone does not migrate it; back up the data before running `dummydatacreate.py`, which replaces the database with the current schema. |
+| Reaction generation reports `UNIQUE constraint failed: post_like_map.post_id, post_like_map.user_id` | The helper is being run against existing reaction pairs, possibly after a failed database reset. It does not skip existing database rows. Back up the data and use the fresh-dataset pipeline; check that database deletion succeeded. |
+| An older database still allows repeated user–post reactions | `CREATE TABLE IF NOT EXISTS` does not add the new unique constraint to existing tables. Back up the data before regenerating the database through `dummydatacreate.py`. |
 | `/api/users`, `/api/posts`, or `/api/reactions/...` returns an HTML HTTP `500` page or `JSONDecodeError` | Check that `database/DummySocialMedia.db` exists and both scripts were launched from the same repository root. A missing database currently triggers a decoding error in these handlers; generate the dataset first. |
 | `/api/users` or `/api/posts` returns JSON with `no such table: ...` | The database exists but lacks a required table. Review generation errors; back up any existing data before rerunning the generator. |
 | `/api/users` or `/api/posts` returns an empty array | The required tables exist but contain no users or posts, respectively. Check configured counts and generation errors. |
 | `/api/reactions/...` returns an empty `users` array | No joined reaction records match that post ID and status. The post may have no matching reactions, the ID may be unknown, or reaction rows may reference missing users; populated user/post tables alone do not guarantee a match. |
 | `/api/users` or `/api/posts` results change between requests or stop at 100 records | This is expected: both sample helpers use `ORDER BY RANDOM() LIMIT 100`. Use `/api/posts_page` for ordered post pagination or SQL to inspect the complete dataset. |
-| Reaction lists repeat a name or counts exceed the number of users | Reactions are separate records, not unique user–post pairs, and names are not unique identifiers. `/api/posts` counts match its returned list lengths; feed counts can differ from `/api/reactions` list lengths when reaction rows reference missing users. |
-| Generation fails while choosing a random ID | Check that users exist before assigning authors, and that both users and posts exist before generating reactions. |
+| Reaction lists repeat a name or counts exceed the number of users | Different users can share a name. The current schema prevents duplicate pairs, so a fresh dataset's per-post like/dislike sum equals its user count. Excess totals suggest a legacy schema or manually modified data; orphaned reactions can also make feed counts differ from returned name-list lengths. |
+| Authorship generation fails while choosing a random ID | Posts exist but no users are available. Use a positive `USER_COUNT` when `POST_COUNT` is positive. With no posts, mapping and reaction generation succeed with zero rows. |
 | Counts do not match `.env` | Check for process-level environment variables overriding `.env`, and inspect the generation output for errors. |
+| Changing `POST_LIKE_COUNT` has no effect | This setting is no longer read. Reactions are calculated automatically from the actual user and post counts; change `USER_COUNT` or `POST_COUNT` instead. |
+| Reaction generation slows down near completion | The helper randomly selects pairs and skips those already seen, so retries increase as coverage approaches users × posts. Reduce user/post counts for a smaller dataset. |
 | Generation reports an invalid integer or a negative count | Set all counts to valid non-negative integers; use positive user and post counts when generating authorships and reactions. The scripts do not reject negative values or reliably stop after configuration errors. |
 | The home page shows `Failed to load posts.` | Check `/api/posts_page?page=1` and the browser console/network panel. Ensure the dataset was generated successfully and the app was launched from the repository root. |
 | Opening `templates/index.html` directly shows no posts or styles | Start `uv run app.py` and visit `http://127.0.0.1:5000/`; assets and API calls use server-relative URLs. |

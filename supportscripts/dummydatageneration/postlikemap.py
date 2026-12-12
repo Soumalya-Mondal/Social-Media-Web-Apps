@@ -1,5 +1,5 @@
 # Define "post_like_map" Function
-def post_like_map(database_file_path: str, post_like_count: int) -> dict[str, str]:
+def post_like_map(database_file_path: str) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -35,11 +35,20 @@ def post_like_map(database_file_path: str, post_like_count: int) -> dict[str, st
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Like-Map', 'step' : '4', 'message' : str(error)}
 
-    # Generating And Inserting Random Post Like Data Into "post_like_map" Table:S5
+    # Generating Maximum Unique Random Post Like Data Into "post_like_map" Table:S5
     try:
+        post_like_count = len(post_id_list) * len(user_id_list)
         post_like_map_insert_db_connection = sqlite3.connect(database_file_path_object)
         post_like_map_insert_db_cursor = post_like_map_insert_db_connection.cursor()
-        for _ in range(post_like_count):
+        inserted_like_count = 0
+        used_like_pair_set = set()
+        while inserted_like_count < post_like_count:
+            selected_post_id = secrets.choice(post_id_list)
+            selected_user_id = secrets.choice(user_id_list)
+            selected_like_pair = (selected_post_id, selected_user_id)
+            if selected_like_pair in used_like_pair_set:
+                continue
+            used_like_pair_set.add(selected_like_pair)
             post_like_map_insert_db_cursor.execute('''
                 INSERT INTO post_like_map (
                     post_id,
@@ -47,10 +56,11 @@ def post_like_map(database_file_path: str, post_like_count: int) -> dict[str, st
                     like_status
                 ) VALUES (?, ?, ?)
             ''', (
-                secrets.choice(post_id_list),
-                secrets.choice(user_id_list),
+                selected_post_id,
+                selected_user_id,
                 secrets.choice(['Like', 'DisLiKe'])
             ))
+            inserted_like_count += 1
         post_like_map_insert_db_connection.commit()
         post_like_map_insert_db_connection.close()
     except Exception as error:
